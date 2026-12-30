@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Path-Constrained Conway's Game of Life</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        zinc: {
+                            850: '#1f1f22',
+                            925: '#111113',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #09090b;
+            color: #e4e4e7;
+            overflow-x: hidden;
+        }
+        /* Custom subtle range slider styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            background: #27272a;
+            height: 6px;
+            border-radius: 999px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -5px;
+            background-color: #e4e4e7;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.25);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type="range"]::-moz-range-track {
+            background: #27272a;
+            height: 6px;
+            border-radius: 999px;
+        }
+        input[type="range"]::-moz-range-thumb {
+            background-color: #e4e4e7;
+            height: 16px;
+            width: 16px;
+            border: none;
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.25);
+        }
+        /* Canvas container subtle glow */
+        .canvas-shell {
+            box-shadow: 0 0 0 1px rgba(255,255,255,0.06), 0 25px 60px -15px rgba(0,0,0,0.8);
+        }
+        canvas {
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+            <!-- Header -->
+    <header class="w-full border-b border-zinc-800/80 bg-zinc-950/70 backdrop-blur-md sticky top-0 z-20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_12px_#22d3ee]" id="statusDot"></div>
+                <h1 class="text-sm sm:text-base font-semibold tracking-tight text-zinc-100">
+                    <span id="appTitle">Conway's Game of Life</span> <span class="text-zinc-500 font-normal hidden sm:inline">/ Path-Constrained</span>
+                </h1>
+            </div>
+            <div class="flex items-center gap-4 sm:gap-6 text-xs font-mono">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-zinc-500" id="genLabel">GEN</span>
+                    <span id="genCount" class="text-zinc-100 font-semibold min-w-[3.5rem] text-right">0</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="text-zinc-500" id="aliveLabel">ALIVE</span>
+                    <span id="aliveCount" class="text-cyan-400 font-semibold min-w-[3.5rem] text-right">0</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row items-center lg:items-start justify-center gap-6 lg:gap-8">
+
+        <!-- Interactive Canvas Area -->
+        <div class="w-full max-w-[680px] flex flex-col items-center">
+            <div id="canvasContainer" class="relative w-full aspect-square rounded-2xl bg-zinc-950 canvas-shell overflow-hidden flex items-center justify-center">
+                <canvas id="lifeCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+
+                <!-- Subtle Hint Overlay -->
+                <div id="canvasHint" class="pointer-events-none absolute bottom-3 left-3 px-2.5 py-1 rounded-lg bg-zinc-950/75 border border-zinc-800/80 backdrop-blur-sm text-[11px] text-zinc-400 font-medium">
+                    Click &amp; drag inside the path to draw cells
+                </div>
+            </div>
+
+            <!-- Toast Notification Area (no alert()) -->
+            <div id="toast" class="mt-3 h-6 text-xs font-medium text-cyan-400 opacity-0 transition-opacity duration-300 text-center"></div>
+        </div>
+
+        <!-- Control Panel -->
+        <aside class="w-full lg:w-80 shrink-0 rounded-2xl bg-zinc-925/90 border border-zinc-800/90 p-5 flex flex-col gap-5 shadow-2xl">
+
+            <!-- Mode Toggle -->
+            <div>
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-2.5">Simulation Mode</div>
+                <div class="grid grid-cols-2 rounded-xl bg-zinc-900 border border-zinc-800 p-1 gap-1">
+                    <button id="modeLifeBtn" class="py-1.5 px-2.5 rounded-lg bg-zinc-700 text-zinc-100 text-xs font-semibold transition-all shadow-sm">
+                        Game of Life
+                    </button>
+                    <button id="modeAntBtn" class="py-1.5 px-2.5 rounded-lg text-zinc-400 hover:text-zinc-200 text-xs font-semibold transition-all">
+                        Langton's Ant
+                    </button>
+                </div>
+            </div>
+
+            <div class="h-px bg-zinc-800/80"></div>
+
+            <!-- Playback Controls -->
+            <div>
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-3">Simulation</div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="playPauseBtn" class="col-span-2 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 active:scale-[0.99] text-zinc-950 font-semibold text-sm transition-all shadow-[0_0_20px_rgba(34,211,238,0.2)]">
+                        <svg id="playIcon" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <svg id="pauseIcon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                        <span id="playPauseLabel">Pause</span>
+                    </button>
+                    <button id="stepBtn" class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-zinc-850 hover:bg-zinc-800 active:scale-[0.98] border border-zinc-700/60 text-zinc-200 text-xs font-medium transition-all">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                        Step (+1)
+                    </button>
+                    <button id="randomBtn" class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-zinc-850 hover:bg-zinc-800 active:scale-[0.98] border border-zinc-700/60 text-zinc-200 text-xs font-medium transition-all">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                        <span id="randomBtnLabel">Randomize</span>
+                    </button>
+                    <button id="clearBtn" class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-zinc-900 hover:bg-red-950/50 hover:border-red-900/60 hover:text-red-300 active:scale-[0.98] border border-zinc-800 text-zinc-400 text-xs font-medium transition-all">
+                        Clear Grid
+                    </button>
+                    <button id="screenshotBtn" class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-zinc-850 hover:bg-zinc-800 active:scale-[0.98] border border-zinc-700/60 text-zinc-200 text-xs font-medium transition-all" title="Save Screenshot as PNG">
+                        <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                        Save PNG
+                    </button>
+                </div>
+            </div>
+
+            <div class="h-px bg-zinc-800/80"></div>
+
+            <!-- Sliders -->
+            <div class="flex flex-col gap-4">
+                <div>
+                    <div class="flex items-center justify-between text-xs mb-2">
+                        <span class="text-zinc-400 font-medium">Speed</span>
+                        <span class="font-mono text-zinc-200"><span id="fpsValue">18</span> FPS</span>
+                    </div>
+                    <input id="speedSlider" type="range" min="1" max="60" value="18" class="w-full">
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between text-xs mb-2">
+                        <span class="text-zinc-400 font-medium">Grid Resolution</span>
+                        <span class="font-mono text-zinc-200"><span id="resValue">128</span>&times;<span id="resValue2">128</span></span>
+                    </div>
+                    <input id="resSlider" type="range" min="64" max="180" step="8" value="128" class="w-full">
+                    <p class="text-[11px] text-zinc-500 mt-1.5">Higher resolution captures finer prong details. <span id="validCellsLabel" class="font-mono text-zinc-400">0</span> valid cells.</p>
+                </div>
+            </div>
+
+            <div class="h-px bg-zinc-800/80"></div>
+
+            <!-- Visuals & Guide -->
+            <div class="flex flex-col gap-4">
+                <div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-2.5">Cell Glow Color</div>
+                    <div class="flex items-center gap-2.5" id="colorSwatches">
+                        <button data-color="#22d3ee" class="w-7 h-7 rounded-full bg-cyan-400 ring-2 ring-white ring-offset-2 ring-offset-zinc-925 transition-transform hover:scale-110" title="Cyan"></button>
+                        <button data-color="#34d399" class="w-7 h-7 rounded-full bg-emerald-400 opacity-75 hover:opacity-100 transition-transform hover:scale-110" title="Emerald"></button>
+                        <button data-color="#a78bfa" class="w-7 h-7 rounded-full bg-violet-400 opacity-75 hover:opacity-100 transition-transform hover:scale-110" title="Violet"></button>
+                        <button data-color="#fbbf24" class="w-7 h-7 rounded-full bg-amber-400 opacity-75 hover:opacity-100 transition-transform hover:scale-110" title="Amber"></button>
+                        <button data-color="#fb7185" class="w-7 h-7 rounded-full bg-rose-400 opacity-75 hover:opacity-100 transition-transform hover:scale-110" title="Rose"></button>
+                    </div>
+                </div>
+
+                <label class="flex items-center justify-between cursor-pointer select-none">
+                    <span class="text-xs text-zinc-300 font-medium">Show Path Mask Guide</span>
+                    <div class="relative">
+                        <input id="showGuideToggle" type="checkbox" checked class="sr-only peer">
+                        <div class="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:bg-cyan-500/80 transition-colors"></div>
+                        <div class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform peer-checked:translate-x-4"></div>
+                    </div>
+                </label>
+
+                <div class="flex items-center justify-between text-xs">
+                    <span class="text-zinc-300 font-medium" id="brushModeLabel">Draw Mode</span>
+                    <div class="inline-flex rounded-lg bg-zinc-900 border border-zinc-800 p-0.5">
+                        <button id="modeDraw" class="px-2.5 py-1 rounded-md bg-zinc-700 text-zinc-100 text-[11px] font-medium transition-colors">Draw</button>
+                        <button id="modeErase" class="px-2.5 py-1 rounded-md text-zinc-400 hover:text-zinc-200 text-[11px] font-medium transition-colors">Erase</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="h-px bg-zinc-800/80"></div>
+
+            <!-- Custom Mask Upload -->
+            <div class="flex flex-col gap-2">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Path Mask Source</div>
+                <label class="flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-dashed border-zinc-700 hover:border-zinc-500 text-zinc-300 text-xs font-medium cursor-pointer transition-all">
+                    <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    Upload Custom Mask Image
+                    <input id="maskUpload" type="file" accept="image/*" class="hidden">
+                </label>
+                <button id="resetMaskBtn" class="hidden py-1.5 px-3 rounded-lg text-[11px] text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60 transition-colors">
+                    Reset to Default Path (Untitled 2.png)
+                </button>
+            </div>
+        </aside>
+    </main>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // =========================================================================
+            // 1. State & DOM Elements
+            // =========================================================================
+            const canvas = document.getElementById('lifeCanvas');
+            const ctx = canvas.getContext('2d');
+            const container = document.getElementById('canvasContainer');
+
+            const genCountEl = document.getElementById('genCount');
+            const aliveCountEl = document.getElementById('aliveCount');
+            const genLabelEl = document.getElementById('genLabel');
+            const aliveLabelEl = document.getElementById('aliveLabel');
+            const appTitleEl = document.getElementById('appTitle');
+            const canvasHintEl = document.getElementById('canvasHint');
+            const validCellsLabel = document.getElementById('validCellsLabel');
+            const statusDot = document.getElementById('statusDot');
+            const toastEl = document.getElementById('toast');
+
+            const modeLifeBtn = document.getElementById('modeLifeBtn');
+            const modeAntBtn = document.getElementById('modeAntBtn');
+            const randomBtnLabel = document.getElementById('randomBtnLabel');
+            const screenshotBtn = document.getElementById('screenshotBtn');
+            const brushModeLabel = document.getElementById('brushModeLabel');
+
+            const playPauseBtn = document.getElementById('playPauseBtn');
+            const playIcon = document.getElementById('playIcon');
+            const pauseIcon = document.getElementById('pauseIcon');
+            const playPauseLabel = document.getElementById('playPauseLabel');
+            const stepBtn = document.getElementById('stepBtn');
+            const randomBtn = document.getElementById('randomBtn');
+            const clearBtn = document.getElementById('clearBtn');
+
+            const speedSlider = document.getElementById('speedSlider');
+            const fpsValue = document.getElementById('fpsValue');
+            const resSlider = document.getElementById('resSlider');
+            const resValue = document.getElementById('resValue');
+            const resValue2 = document.getElementById('resValue2');
+
+            const showGuideToggle = document.getElementById('showGuideToggle');
+            const colorSwatches = document.getElementById('colorSwatches');
+            const modeDrawBtn = document.getElementById('modeDraw');
+            const modeEraseBtn = document.getElementById('modeErase');
+            const maskUpload = document.getElementById('maskUpload');
+            const resetMaskBtn = document.getElementById('resetMaskBtn');
+
+            // Simulation state
+            let gridSize = parseInt(resSlider.value, 10);
+            let fps = parseInt(speedSlider.value, 10);
+            let isRunning = true;
+            let showGuide = showGuideToggle.checked;
+            let cellColor = '#22d3ee';
+            let drawMode = 'draw'; // 'draw' or 'erase'
+            let simMode = 'life';  // 'life' or 'ant'
+
+            let generation = 0;
+            let validCount = 0;
+            let aliveCount = 0;
+
+            // Langton's Ant state: array of { x, y, dir } where dir: 0=Up, 1=Right, 2=Down, 3=Left
+            let ants = [];
+            const ANT_DIRS = [
+                { dx: 0, dy: -1 }, // 0: Up
+                { dx: 1, dy: 0 },  // 1: Right
+                { dx: 0, dy: 1 },  // 2: Down
+                { dx: -1, dy: 0 }  // 3: Left
+            ];
+
+            let mask = new Uint8Array(gridSize * gridSize); // 1 = inside path (playable), 0 = disabled
+            let grid = new Uint8Array(gridSize * gridSize);
+            let nextGrid = new Uint8Array(gridSize * gridSize);
+
+            // Offscreen high-res mask canvas (always 512x512 for crisp geometric rasterization)
+            const MASK_RES = 512;
+            const maskCanvas = document.createElement('canvas');
+            maskCanvas.width = MASK_RES;
+            maskCanvas.height = MASK_RES;
+            const maskCtx = maskCanvas.getContext('2d');
+
+            let customMaskImage = null;
+            let toastTimer = null;
+
+            function showToast(msg) {
+                toastEl.textContent = msg;
+                toastEl.classList.remove('opacity-0');
+                if (toastTimer) clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    toastEl.classList.add('opacity-0');
+                }, 2600);
+            }
+
+            // =========================================================================
+            // 2. Geometric Mask Generator (Accurately recreating Untitled 2.png)
+            // =========================================================================
+            /**
+             * Draws a single 4-pronged fork/rake shape along the local +X axis.
+             * @param {CanvasRenderingContext2D} c
+             * @param {Object} opts
+             */
+            function drawFork(c, {
+                stemStart,     // x start of handle
+                stemEnd,       // x end of handle (meets crossbar)
+                barX,          // x center of crossbar
+                barWidth,      // thickness of crossbar along X
+                headWidth,     // total height (perpendicular to X) of the 4-prong head
+                prongStart,    // x start of prongs
+                prongEnd,      // x end of prongs
+                prongThick,    // thickness of each individual prong
+                stemThick      // thickness of the stem/handle
+            }) {
+                c.fillStyle = '#000000';
+                c.strokeStyle = '#000000';
+                c.lineJoin = 'round';
+                c.lineCap = 'round';
+
+                // Stem / handle
+                c.lineWidth = stemThick;
+                c.beginPath();
+                c.moveTo(stemStart, 0);
+                c.lineTo(stemEnd, 0);
+                c.stroke();
+
+                // Crossbar connecting stem to all 4 prongs
+                const halfHead = headWidth / 2;
+                c.beginPath();
+                c.roundRect(barX - barWidth / 2, -halfHead, barWidth, headWidth, barWidth * 0.25);
+                c.fill();
+
+                // 4 parallel prongs evenly spaced across headWidth
+                const spacing = (headWidth - prongThick) / 3;
+                for (let i = 0; i < 4; i++) {
+                    const py = -halfHead + prongThick / 2 + i * spacing;
+                    c.lineWidth = prongThick;
+                    c.beginPath();
+                    c.moveTo(prongStart, py);
+                    c.lineTo(prongEnd, py);
+                    c.stroke();
+                }
+            }
+
+            /**
+             * Draws the complete built-in path from Untitled 2.png onto maskCanvas.
+             * Black pixels = playable valid path. White pixels = disabled background.
+             */
+            function drawDefaultMask() {
+                const S = MASK_RES;
+                const cx = S / 2;
+                const cy = S / 2;
+
+                // White background = disabled
+                maskCtx.fillStyle = '#ffffff';
+                maskCtx.fillRect(0, 0, S, S);
+
+                maskCtx.save();
+                maskCtx.translate(cx, cy);
+                maskCtx.strokeStyle = '#000000';
+                maskCtx.fillStyle = '#000000';
+                maskCtx.lineCap = 'round';
+                maskCtx.lineJoin = 'round';
+
+                // Radii & line weights matching the proportions of Untitled 2.png
+                const outerR = S * 0.455;
+                const outerW = S * 0.044;
+                const innerR = S * 0.212;
+                const innerW = S * 0.036;
+
+                // Outer circular ring
+                maskCtx.lineWidth = outerW;
+                maskCtx.beginPath();
+                maskCtx.arc(0, 0, outerR, 0, Math.PI * 2);
+                maskCtx.stroke();
+
+                // Inner circular ring
+                maskCtx.lineWidth = innerW;
+                maskCtx.beginPath();
+                maskCtx.arc(0, 0, innerR, 0, Math.PI * 2);
+                maskCtx.stroke();
+
+                // 1. Center vertical fork pointing downward inside the inner circle
+                maskCtx.save();
+                maskCtx.rotate(Math.PI / 2); // +X points straight down
+                drawFork(maskCtx, {
+                    stemStart: -innerR + innerW * 0.1,
+                    stemEnd: -innerR * 0.1,
+                    barX: -innerR * 0.1,
+                    barWidth: S * 0.036,
+                    headWidth: S * 0.23,
+                    prongStart: -innerR * 0.1,
+                    prongEnd: innerR - innerW * 0.15,
+                    prongThick: S * 0.030,
+                    stemThick: S * 0.034
+                });
+                maskCtx.restore();
+
+                // 2. Top-Right fork: stem from inner circle outward, 4 prongs connecting to outer ring
+                maskCtx.save();
+                maskCtx.rotate(-54 * Math.PI / 180);
+                drawFork(maskCtx, {
+                    stemStart: innerR - innerW * 0.1,
+                    stemEnd: outerR * 0.72,
+                    barX: outerR * 0.72,
+                    barWidth: S * 0.036,
+                    headWidth: S * 0.225,
+                    prongStart: outerR * 0.72,
+                    prongEnd: outerR + outerW * 0.05,
+                    prongThick: S * 0.029,
+                    stemThick: S * 0.034
+                });
+                maskCtx.restore();
+
+                // 3. Bottom-Left fork: opposite top-right
+                maskCtx.save();
+                maskCtx.rotate(126 * Math.PI / 180);
+                drawFork(maskCtx, {
+                    stemStart: innerR - innerW * 0.1,
+                    stemEnd: outerR * 0.72,
+                    barX: outerR * 0.72,
+                    barWidth: S * 0.036,
+                    headWidth: S * 0.225,
+                    prongStart: outerR * 0.72,
+                    prongEnd: outerR + outerW * 0.05,
+                    prongThick: S * 0.029,
+                    stemThick: S * 0.034
+                });
+                maskCtx.restore();
+
+                // 4. Top-Left fork: crossbar & 4 prongs at inner circle pointing outward, stem to outer ring
+                maskCtx.save();
+                maskCtx.rotate(-142 * Math.PI / 180);
+                drawFork(maskCtx, {
+                    stemStart: innerR + innerW * 0.55,
+                    stemEnd: outerR - outerW * 0.05,
+                    barX: outerR * 0.68,
+                    barWidth: S * 0.034,
+                    headWidth: S * 0.225,
+                    prongStart: innerR - innerW * 0.1,
+                    prongEnd: outerR * 0.68,
+                    prongThick: S * 0.029,
+                    stemThick: S * 0.033
+                });
+                maskCtx.restore();
+
+                // 5. Bottom-Right fork: opposite top-left
+                maskCtx.save();
+                maskCtx.rotate(38 * Math.PI / 180);
+                drawFork(maskCtx, {
+                    stemStart: innerR + innerW * 0.55,
+                    stemEnd: outerR - outerW * 0.05,
+                    barX: outerR * 0.68,
+                    barWidth: S * 0.034,
+                    headWidth: S * 0.225,
+                    prongStart: innerR - innerW * 0.1,
+                    prongEnd: outerR * 0.68,
+                    prongThick: S * 0.029,
+                    stemThick: S * 0.033
+                });
+                maskCtx.restore();
+
+                maskCtx.restore();
+            }
+
+            /**
+             * Draws either the default geometric mask or a user-uploaded image onto maskCanvas
+             * and samples it into the binary grid mask.
+             */
+            function buildMask() {
+                if (customMaskImage) {
+                    maskCtx.fillStyle = '#ffffff';
+                    maskCtx.fillRect(0, 0, MASK_RES, MASK_RES);
+                    const scale = Math.min(MASK_RES / customMaskImage.width, MASK_RES / customMaskImage.height);
+                    const w = customMaskImage.width * scale;
+                    const h = customMaskImage.height * scale;
+                    maskCtx.drawImage(customMaskImage, (MASK_RES - w) / 2, (MASK_RES - h) / 2, w, h);
+                } else {
+                    drawDefaultMask();
+                }
+
+                // Sample maskCanvas at gridSize x gridSize
+                const sampleCanvas = document.createElement('canvas');
+                sampleCanvas.width = gridSize;
+                sampleCanvas.height = gridSize;
+                const sCtx = sampleCanvas.getContext('2d');
+                sCtx.drawImage(maskCanvas, 0, 0, gridSize, gridSize);
+                const imgData = sCtx.getImageData(0, 0, gridSize, gridSize).data;
+
+                mask = new Uint8Array(gridSize * gridSize);
+                grid = new Uint8Array(gridSize * gridSize);
+                nextGrid = new Uint8Array(gridSize * gridSize);
+
+                validCount = 0;
+                for (let i = 0; i < gridSize * gridSize; i++) {
+                    const r = imgData[i * 4];
+                    const g = imgData[i * 4 + 1];
+                    const b = imgData[i * 4 + 2];
+                    const a = imgData[i * 4 + 3];
+                    const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
+                    // Dark opaque pixels are valid playable path cells
+                    if (a > 128 && luminance < 140) {
+                        mask[i] = 1;
+                        validCount++;
+                    }
+                }
+                validCellsLabel.textContent = validCount.toLocaleString();
+                generation = 0;
+                if (simMode === 'ant') {
+                    resetAnts(true);
+                } else {
+                    randomizeGrid();
+                }
+            }
+
+            // =========================================================================
+            // 3. Simulation Engines (Conway's Game of Life & Langton's Ant)
+            // =========================================================================
+            function findNearestValidCell(startX, startY) {
+                const n = gridSize;
+                const cx = Math.max(0, Math.min(n - 1, startX));
+                const cy = Math.max(0, Math.min(n - 1, startY));
+                if (mask[cy * n + cx] === 1) return { x: cx, y: cy };
+
+                for (let radius = 1; radius < n; radius++) {
+                    for (let dy = -radius; dy <= radius; dy++) {
+                        for (let dx = -radius; dx <= radius; dx++) {
+                            if (Math.abs(dx) !== radius && Math.abs(dy) !== radius) continue;
+                            const nx = cx + dx;
+                            const ny = cy + dy;
+                            if (nx >= 0 && nx < n && ny >= 0 && ny < n && mask[ny * n + nx] === 1) {
+                                return { x: nx, y: ny };
+                            }
+                        }
+                    }
+                }
+                return null;
+            }
+
+            function resetAnts(clearCells = true) {
+                if (clearCells) {
+                    grid.fill(0);
+                    nextGrid.fill(0);
+                    aliveCount = 0;
+                }
+                ants = [];
+                const center = Math.floor(gridSize / 2);
+                const startPos = findNearestValidCell(center, center);
+                if (startPos) {
+                    ants.push({ x: startPos.x, y: startPos.y, dir: 0 });
+                }
+                generation = 0;
+                updateStats();
+                render();
+            }
+
+            function spawnRandomAnts(count = 3) {
+                const validIndices = [];
+                for (let i = 0; i < mask.length; i++) {
+                    if (mask[i] === 1) validIndices.push(i);
+                }
+                if (validIndices.length === 0) return;
+                for (let k = 0; k < count; k++) {
+                    const pick = validIndices[Math.floor(Math.random() * validIndices.length)];
+                    const x = pick % gridSize;
+                    const y = Math.floor(pick / gridSize);
+                    const dir = Math.floor(Math.random() * 4);
+                    ants.push({ x, y, dir });
+                }
+                updateStats();
+                render();
+            }
+
+            function stepLangtonsAnt(steps = 1) {
+                const n = gridSize;
+                for (let s = 0; s < steps; s++) {
+                    for (let i = 0; i < ants.length; i++) {
+                        const ant = ants[i];
+                        const idx = ant.y * n + ant.x;
+
+                        if (mask[idx] === 1) {
+                            const isAlive = grid[idx] === 1;
+                            // Standard RL rules: dead(0) -> turn right, alive(1) -> turn left
+                            if (!isAlive) {
+                                ant.dir = (ant.dir + 1) & 3;
+                                grid[idx] = 1;
+                                aliveCount++;
+                            } else {
+                                ant.dir = (ant.dir + 3) & 3;
+                                grid[idx] = 0;
+                                aliveCount--;
+                            }
+                        }
+
+                        // Move forward strictly within the valid mask; reflect/turn if blocked
+                        const tryOffsets = [0, 1, 3, 2]; // forward, right, left, reverse (180°)
+                        for (let t = 0; t < tryOffsets.length; t++) {
+                            const testDir = (ant.dir + tryOffsets[t]) & 3;
+                            const move = ANT_DIRS[testDir];
+                            const nx = ant.x + move.dx;
+                            const ny = ant.y + move.dy;
+                            if (nx >= 0 && nx < n && ny >= 0 && ny < n && mask[ny * n + nx] === 1) {
+                                ant.x = nx;
+                                ant.y = ny;
+                                ant.dir = testDir;
+                                break;
+                            }
+                        }
+                    }
+                    generation++;
+                }
+                updateStats();
+            }
+
+            function randomizeGrid() {
+                aliveCount = 0;
+                for (let i = 0; i < grid.length; i++) {
+                    if (mask[i] === 1 && Math.random() < 0.36) {
+                        grid[i] = 1;
+                        aliveCount++;
+                    } else {
+                        grid[i] = 0;
+                    }
+                }
+                generation = 0;
+                updateStats();
+                render();
+            }
+
+            function clearGrid() {
+                grid.fill(0);
+                nextGrid.fill(0);
+                aliveCount = 0;
+                generation = 0;
+                if (simMode === 'ant') {
+                    ants = [];
+                }
+                updateStats();
+                render();
+            }
+
+            function clearGrid() {
+                grid.fill(0);
+                nextGrid.fill(0);
+                aliveCount = 0;
+                generation = 0;
+                updateStats();
+                render();
+            }
+
+            function stepSimulation() {
+                const n = gridSize;
+                let newAlive = 0;
+
+                for (let y = 0; y < n; y++) {
+                    const rowOffset = y * n;
+                    for (let x = 0; x < n; x++) {
+                        const idx = rowOffset + x;
+                        if (mask[idx] === 0) {
+                            nextGrid[idx] = 0;
+                            continue;
+                        }
+
+                        // Count 8 neighbors (cells outside mask are always 0)
+                        let neighbors = 0;
+                        for (let dy = -1; dy <= 1; dy++) {
+                            const ny = y + dy;
+                            if (ny < 0 || ny >= n) continue;
+                            const nRow = ny * n;
+                            for (let dx = -1; dx <= 1; dx++) {
+                                if (dx === 0 && dy === 0) continue;
+                                const nx = x + dx;
+                                if (nx < 0 || nx >= n) continue;
+                                neighbors += grid[nRow + nx];
+                            }
+                        }
+
+                        const alive = grid[idx];
+                        if (alive === 1) {
+                            const survives = (neighbors === 2 || neighbors === 3) ? 1 : 0;
+                            nextGrid[idx] = survives;
+                            newAlive += survives;
+                        } else {
+                            const born = (neighbors === 3) ? 1 : 0;
+                            nextGrid[idx] = born;
+                            newAlive += born;
+                        }
+                    }
+                }
+
+                // Swap buffers
+                const tmp = grid;
+                grid = nextGrid;
+                nextGrid = tmp;
+
+                aliveCount = newAlive;
+                generation++;
+                updateStats();
+            }
+
+            function updateStats() {
+                genCountEl.textContent = generation.toLocaleString();
+                if (simMode === 'ant') {
+                    aliveCountEl.textContent = ants.length.toLocaleString();
+                } else {
+                    aliveCountEl.textContent = aliveCount.toLocaleString();
+                }
+                aliveCountEl.style.color = cellColor;
+            }
+
+            // =========================================================================
+            // 4. Canvas Sizing & Rendering
+            // =========================================================================
+            function resizeCanvas() {
+                const rect = container.getBoundingClientRect();
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+                canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+                render();
+            }
+
+            function render() {
+                const w = canvas.width;
+                const h = canvas.height;
+                const n = gridSize;
+                const cellW = w / n;
+                const cellH = h / n;
+                const pad = Math.max(0.4, Math.min(cellW, cellH) * 0.14);
+
+                // Background
+                ctx.fillStyle = '#09090b';
+                ctx.fillRect(0, 0, w, h);
+
+                // Optional subtle mask guide silhouette
+                if (showGuide) {
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.055)';
+                    for (let y = 0; y < n; y++) {
+                        const row = y * n;
+                        const py = y * cellH;
+                        for (let x = 0; x < n; x++) {
+                            if (mask[row + x] === 1) {
+                                ctx.fillRect(x * cellW, py, cellW + 0.35, cellH + 0.35);
+                            }
+                        }
+                    }
+                }
+
+                // Glowing live cells inside the path
+                ctx.fillStyle = cellColor;
+                ctx.shadowColor = cellColor;
+                ctx.shadowBlur = Math.min(10, cellW * 1.4);
+
+                for (let y = 0; y < n; y++) {
+                    const row = y * n;
+                    const py = y * cellH + pad;
+                    const ch = Math.max(1, cellH - pad * 2);
+                    for (let x = 0; x < n; x++) {
+                        if (grid[row + x] === 1) {
+                            ctx.fillRect(x * cellW + pad, py, Math.max(1, cellW - pad * 2), ch);
+                        }
+                    }
+                }
+
+                // Reset shadow for performance
+                ctx.shadowBlur = 0;
+
+                // Render Langton's Ant directional markers on top of the grid
+                if (simMode === 'ant' && ants.length > 0) {
+                    for (let i = 0; i < ants.length; i++) {
+                        const ant = ants[i];
+                        const cx = (ant.x + 0.5) * cellW;
+                        const cy = (ant.y + 0.5) * cellH;
+                        const r = Math.max(3.5, Math.min(cellW, cellH) * 0.72);
+
+                        ctx.save();
+                        ctx.translate(cx, cy);
+                        ctx.rotate(ant.dir * Math.PI / 2);
+
+                        ctx.fillStyle = '#fb7185';
+                        ctx.shadowColor = '#fb7185';
+                        ctx.shadowBlur = 10;
+                        ctx.beginPath();
+                        ctx.moveTo(0, -r * 1.15);
+                        ctx.lineTo(r * 0.85, r * 0.85);
+                        ctx.lineTo(0, r * 0.4);
+                        ctx.lineTo(-r * 0.85, r * 0.85);
+                        ctx.closePath();
+                        ctx.fill();
+
+                        ctx.fillStyle = '#ffffff';
+                        ctx.shadowBlur = 0;
+                        ctx.beginPath();
+                        ctx.arc(0, 0, Math.max(1.2, r * 0.25), 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                }
+            }
+
+            // =========================================================================
+            // 5. Interactive Drawing (Mouse + Touch)
+            // =========================================================================
+            let isPointerDown = false;
+
+            function paintAtClientPos(clientX, clientY, isClick = false) {
+                const rect = canvas.getBoundingClientRect();
+                const normX = (clientX - rect.left) / rect.width;
+                const normY = (clientY - rect.top) / rect.height;
+                const gx = Math.floor(normX * gridSize);
+                const gy = Math.floor(normY * gridSize);
+                if (gx < 0 || gx >= gridSize || gy < 0 || gy >= gridSize) return;
+
+                // In Langton's Ant mode, clicking in Draw mode spawns a new ant at the clicked path cell
+                if (simMode === 'ant' && isClick && drawMode === 'draw') {
+                    const idx = gy * gridSize + gx;
+                    if (mask[idx] === 1) {
+                        ants.push({ x: gx, y: gy, dir: Math.floor(Math.random() * 4) });
+                        updateStats();
+                        render();
+                        showToast(`Placed ant #${ants.length}`);
+                    }
+                    return;
+                }
+
+                // Small 3x3 brush feels great on high-res grids while strictly respecting the mask
+                const targetVal = drawMode === 'draw' ? 1 : 0;
+                let changed = false;
+                for (let dy = -1; dy <= 1; dy++) {
+                    for (let dx = -1; dx <= 1; dx++) {
+                        const nx = gx + dx;
+                        const ny = gy + dy;
+                        if (nx < 0 || nx >= gridSize || ny < 0 || ny >= gridSize) continue;
+                        const idx = ny * gridSize + nx;
+                        if (mask[idx] === 1 && grid[idx] !== targetVal) {
+                            grid[idx] = targetVal;
+                            aliveCount += targetVal === 1 ? 1 : -1;
+                            changed = true;
+                        }
+                    }
+                }
+                if (changed) {
+                    updateStats();
+                    render();
+                }
+            }
+
+            canvas.addEventListener('pointerdown', (e) => {
+                isPointerDown = true;
+                canvas.setPointerCapture(e.pointerId);
+                paintAtClientPos(e.clientX, e.clientY, true);
+            });
+            canvas.addEventListener('pointermove', (e) => {
+                if (!isPointerDown) return;
+                paintAtClientPos(e.clientX, e.clientY, false);
+            });
+            canvas.addEventListener('pointermove', (e) => {
+                if (!isPointerDown) return;
+                paintAtClientPos(e.clientX, e.clientY);
+            });
+            canvas.addEventListener('pointerup', () => { isPointerDown = false; });
+            canvas.addEventListener('pointercancel', () => { isPointerDown = false; });
+
+            // =========================================================================
+            // 6. UI Controls Wiring
+            // =========================================================================
+            function setSimulationMode(mode) {
+                if (simMode === mode) return;
+                simMode = mode;
+
+                if (simMode === 'ant') {
+                    modeAntBtn.className = 'py-1.5 px-2.5 rounded-lg bg-zinc-700 text-zinc-100 text-xs font-semibold transition-all shadow-sm';
+                    modeLifeBtn.className = 'py-1.5 px-2.5 rounded-lg text-zinc-400 hover:text-zinc-200 text-xs font-semibold transition-all';
+                    appTitleEl.textContent = "Langton's Ant";
+                    genLabelEl.textContent = 'STEP';
+                    aliveLabelEl.textContent = 'ANTS';
+                    randomBtnLabel.textContent = 'Add Ants';
+                    brushModeLabel.textContent = 'Click / Brush';
+                    canvasHintEl.textContent = 'Click inside the path to place ants • Drag to flip cells';
+                    resetAnts(true);
+                    showToast("Switched to Langton's Ant mode");
+                } else {
+                    modeLifeBtn.className = 'py-1.5 px-2.5 rounded-lg bg-zinc-700 text-zinc-100 text-xs font-semibold transition-all shadow-sm';
+                    modeAntBtn.className = 'py-1.5 px-2.5 rounded-lg text-zinc-400 hover:text-zinc-200 text-xs font-semibold transition-all';
+                    appTitleEl.textContent = "Conway's Game of Life";
+                    genLabelEl.textContent = 'GEN';
+                    aliveLabelEl.textContent = 'ALIVE';
+                    randomBtnLabel.textContent = 'Randomize';
+                    brushModeLabel.textContent = 'Draw Mode';
+                    canvasHintEl.textContent = 'Click & drag inside the path to draw cells';
+                    ants = [];
+                    randomizeGrid();
+                    showToast("Switched to Conway's Game of Life");
+                }
+            }
+
+            modeLifeBtn.addEventListener('click', () => setSimulationMode('life'));
+            modeAntBtn.addEventListener('click', () => setSimulationMode('ant'));
+
+            screenshotBtn.addEventListener('click', () => {
+                try {
+                    const dataUrl = canvas.toDataURL('image/png');
+                    const link = document.createElement('a');
+                    link.download = simMode === 'ant' ? 'langtons-ant-path-screenshot.png' : 'life-path-screenshot.png';
+                    link.href = dataUrl;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    showToast('Screenshot saved as PNG');
+                } catch (err) {
+                    showToast('Failed to export PNG screenshot');
+                }
+            });
+
+            function setRunning(running) {
+                isRunning = running;
+                if (isRunning) {
+                    playIcon.classList.add('hidden');
+                    pauseIcon.classList.remove('hidden');
+                    playPauseLabel.textContent = 'Pause';
+                    statusDot.style.backgroundColor = cellColor;
+                    statusDot.style.boxShadow = `0 0 12px ${cellColor}`;
+                } else {
+                    playIcon.classList.remove('hidden');
+                    pauseIcon.classList.add('hidden');
+                    playPauseLabel.textContent = 'Play';
+                    statusDot.style.backgroundColor = '#71717a';
+                    statusDot.style.boxShadow = 'none';
+                }
+            }
+
+            playPauseBtn.addEventListener('click', () => setRunning(!isRunning));
+            stepBtn.addEventListener('click', () => {
+                setRunning(false);
+                if (simMode === 'ant') {
+                    stepLangtonsAnt(1);
+                } else {
+                    stepSimulation();
+                }
+                render();
+            });
+            randomBtn.addEventListener('click', () => {
+                if (simMode === 'ant') {
+                    spawnRandomAnts(3);
+                    showToast('Added 3 random ants inside the path');
+                } else {
+                    randomizeGrid();
+                    showToast('Randomized valid cells inside the path');
+                }
+            });
+            clearBtn.addEventListener('click', () => {
+                clearGrid();
+                showToast('Cleared grid');
+            });
+
+            speedSlider.addEventListener('input', (e) => {
+                fps = parseInt(e.target.value, 10);
+                fpsValue.textContent = fps;
+            });
+
+            resSlider.addEventListener('input', (e) => {
+                gridSize = parseInt(e.target.value, 10);
+                resValue.textContent = gridSize;
+                resValue2.textContent = gridSize;
+                buildMask();
+            });
+
+            showGuideToggle.addEventListener('change', (e) => {
+                showGuide = e.target.checked;
+                render();
+            });
+
+            colorSwatches.addEventListener('click', (e) => {
+                const btn = e.target.closest('button[data-color]');
+                if (!btn) return;
+                cellColor = btn.dataset.color;
+                // Update swatch rings
+                colorSwatches.querySelectorAll('button').forEach(b => {
+                    b.classList.remove('ring-2', 'ring-white', 'ring-offset-2', 'ring-offset-zinc-925');
+                    b.classList.add('opacity-75');
+                });
+                btn.classList.add('ring-2', 'ring-white', 'ring-offset-2', 'ring-offset-zinc-925');
+                btn.classList.remove('opacity-75');
+
+                // Match accent button & status dot
+                playPauseBtn.style.backgroundColor = cellColor;
+                playPauseBtn.style.boxShadow = `0 0 20px ${cellColor}40`;
+                if (isRunning) {
+                    statusDot.style.backgroundColor = cellColor;
+                    statusDot.style.boxShadow = `0 0 12px ${cellColor}`;
+                }
+                updateStats();
+                render();
+            });
+
+            modeDrawBtn.addEventListener('click', () => {
+                drawMode = 'draw';
+                modeDrawBtn.className = 'px-2.5 py-1 rounded-md bg-zinc-700 text-zinc-100 text-[11px] font-medium transition-colors';
+                modeEraseBtn.className = 'px-2.5 py-1 rounded-md text-zinc-400 hover:text-zinc-200 text-[11px] font-medium transition-colors';
+            });
+            modeEraseBtn.addEventListener('click', () => {
+                drawMode = 'erase';
+                modeEraseBtn.className = 'px-2.5 py-1 rounded-md bg-zinc-700 text-zinc-100 text-[11px] font-medium transition-colors';
+                modeDrawBtn.className = 'px-2.5 py-1 rounded-md text-zinc-400 hover:text-zinc-200 text-[11px] font-medium transition-colors';
+            });
+
+            // Custom image mask upload
+            maskUpload.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        customMaskImage = img;
+                        resetMaskBtn.classList.remove('hidden');
+                        buildMask();
+                        showToast('Loaded custom mask image');
+                    };
+                    img.src = ev.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+
+            resetMaskBtn.addEventListener('click', () => {
+                customMaskImage = null;
+                maskUpload.value = '';
+                resetMaskBtn.classList.add('hidden');
+                buildMask();
+                showToast('Restored default path mask');
+            });
+
+            // Spacebar shortcut for play/pause
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'BUTTON') {
+                    e.preventDefault();
+                    setRunning(!isRunning);
+                }
+            });
+
+            window.addEventListener('resize', resizeCanvas);
+
+            // =========================================================================
+            // 7. Main Animation Loop
+            // =========================================================================
+            let lastTime = 0;
+            function loop(timestamp) {
+                const interval = 1000 / fps;
+                if (isRunning && timestamp - lastTime >= interval) {
+                    if (simMode === 'ant') {
+                        // Advance multiple steps per frame at higher speeds for smooth exploration
+                        const antSteps = Math.max(1, Math.round(fps / 4));
+                        stepLangtonsAnt(antSteps);
+                    } else {
+                        stepSimulation();
+                    }
+                    render();
+                    lastTime = timestamp;
+                }
+                requestAnimationFrame(loop);
+            }
+
+            // Initialize
+            window.onload = function () {
+                buildMask();
+                resizeCanvas();
+                setRunning(true);
+                requestAnimationFrame(loop);
+            };
+        })();
+    </script>
+</body>
+</html>
