@@ -158,6 +158,22 @@
                     <span>📈</span>
                     <span>Save Signal PNG</span>
                 </button>
+
+                <!-- Human-Range Audio & Single Composite PNG -->
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="audioToggleBtn" class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/30 hover:bg-sky-500/30 active:scale-[0.98] transition cursor-pointer text-[11px]">
+                        <span id="audioIcon">🔇</span>
+                        <span id="audioText">Audio: Off</span>
+                    </button>
+                    <button id="singlePngBtn" class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30 hover:bg-amber-500/30 active:scale-[0.98] transition cursor-pointer text-[11px]">
+                        <span>🖼️</span>
+                        <span>Single PNG</span>
+                    </button>
+                </div>
+                <div class="flex items-center justify-between text-[10px] text-slate-400 font-mono">
+                    <span>Human Audio Range</span>
+                    <span id="audioFreqReadout" class="text-sky-300">220 Hz (80–4000 Hz)</span>
+                </div>
             </div>
 
             <!-- Row 1: Play/Pause & Grid Toggle -->
@@ -236,6 +252,11 @@
         const filterSelect = document.getElementById('filterSelect');
         const captureBtn = document.getElementById('captureBtn');
         const saveSignalBtn = document.getElementById('saveSignalBtn');
+        const audioToggleBtn = document.getElementById('audioToggleBtn');
+        const audioIcon = document.getElementById('audioIcon');
+        const audioText = document.getElementById('audioText');
+        const audioFreqReadout = document.getElementById('audioFreqReadout');
+        const singlePngBtn = document.getElementById('singlePngBtn');
         const playPauseBtn = document.getElementById('playPauseBtn');
         const playPauseIcon = document.getElementById('playPauseIcon');
         const playPauseText = document.getElementById('playPauseText');
@@ -272,20 +293,106 @@
             screenFilter: 'normal',
             speed: 1.0,
             lumHistory: [],
-            signalHistory: []
+            signalHistory: [],
+            audioEnabled: false,
+            audioFreq: 220,
+            audioCtx: null,
+            audioOsc: null,
+            audioGain: null
         };
 
         /**
-         * Returns the CSS canvas filter string for the active virtual camera filter
+         * Clamp a frequency into the human-audible / voice-friendly range (80 Hz - 4000 Hz)
+         */
+        function clampHumanAudioFreq(hz) {
+            return Math.max(80, Math.min(4000, hz));
+        }
+
+        /**
+         * Return CSS/Canvas filter string for the selected screen filter
          */
         function getCanvasFilter() {
             switch (state.screenFilter) {
-                case 'grayscale': return 'grayscale(100%)';
-                case 'contrast': return 'contrast(165%) saturate(125%)';
-                case 'invert': return 'invert(100%)';
-                case 'nightvision': return 'grayscale(100%) sepia(100%) hue-rotate(70deg) saturate(300%) contrast(130%)';
+                case 'grayscale':
+                    return 'grayscale(100%)';
+                case 'contrast':
+                    return 'contrast(165%) saturate(125%)';
+                case 'invert':
+                    return 'invert(100%)';
+                case 'nightvision':
+                    return 'hue-rotate(78deg) saturate(190%) brightness(1.15)';
                 case 'normal':
-                default: return 'none';
+                default:
+                    return 'none';
+            }
+        }
+
+        /**
+         * Resize canvas to match DPR and viewport dimensions
+         */
+        function resizeCanvas() {
+            state.width = window.innerWidth;
+            state.height = window.innerHeight;
+            state.dpr = window.devicePixelRatio || 1;
+            state.centerX = state.width / 2;
+            state.centerY = state.height / 2;
+            state.scale = Math.min(state.width, state.height) * 0.36;
+
+            canvas.width = Math.floor(state.width * state.dpr);
+            canvas.height = Math.floor(state.height * state.dpr);
+            ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+            drawSparkline();
+        }
+
+        /**
+         * Initialize or toggle Web Audio synthesizer mapped to the center sensor
+         */
+        function toggleHumanAudio() {
+            try {
+                if (!state.audioEnabled) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!state.audioCtx) {
+                        state.audioCtx = new AudioContextClass();
+                        state.audioOsc = state.audioCtx.createOscillator();
+                        state.audioGain = state.audioCtx.createGain();
+                        state.audioOsc.type = 'sine';
+                        state.audioOsc.frequency.value = state.audioFreq;
+                        state.audioGain.gain.value = 0.0001;
+                        state.audioOsc.connect(state.audioGain);
+                        state.audioGain.connect(state.audioCtx.destination);
+                        state.audioOsc.start();
+                    }
+                    if (state.audioCtx.state === 'suspended') {
+                        state.audioCtx.resume();
+                    }
+                    state.audioGain.gain.setTargetAtTime(0.06, state.audioCtx.currentTime, 0.04);
+                    state.audioEnabled = true;
+                    audioIcon.textContent = '🔊';
+                    audioText.textContent = 'Audio: On';
+                } else {
+                    if (state.audioGain && state.audioCtx) {
+                        state.audioGain.gain.setTargetAtTime(0.0001, state.audioCtx.currentTime, 0.04);
+                    }
+                    state.audioEnabled = false;
+                    audioIcon.textContent = '🔇';
+                    audioText.textContent = 'Audio: Off';
+                }
+            } catch (err) {
+                audioText.textContent = 'Audio N/A';
+            }
+        }
+
+        /**
+         * Update audio pitch smoothly from latest sensor luminance (80 Hz - 4000 Hz)
+         */
+        function updateHumanAudioFromLum(lum) {
+            const mapped = 110 + (lum / 100) * 1400;
+            const freq = Math.round(clampHumanAudioFreq(mapped));
+            state.audioFreq = freq;
+            audioFreqReadout.textContent = `${freq} Hz (80–4000 Hz)`;
+
+            if (state.audioEnabled && state.audioOsc && state.audioCtx) {
+                state.audioOsc.frequency.setTargetAtTime(freq, state.audioCtx.currentTime, 0.04);
             }
         }
 
@@ -382,6 +489,7 @@
                 sensorHex.textContent = hex;
                 sensorRgb.textContent = `rgb(${r}, ${g}, ${b})`;
                 sensorLum.textContent = `${lum}%`;
+                updateHumanAudioFromLum(lum);
 
                 // Update sparkline history
                 state.lumHistory.push(lum);
@@ -550,20 +658,99 @@
         }
 
         /**
-         * Resize canvas cleanly to match viewport with High-DPI scaling
+         * Export a single composite PNG screenshot containing the rendered canvas,
+         * center signal strip/waveform, and human-range audio band readout.
          */
-        function resizeCanvas() {
-            state.dpr = window.devicePixelRatio || 1;
-            state.width = window.innerWidth;
-            state.height = window.innerHeight;
-            canvas.width = Math.floor(state.width * state.dpr);
-            canvas.height = Math.floor(state.height * state.dpr);
-            ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+        function saveSingleScreenshotPng() {
+            const samples = state.signalHistory.length
+                ? state.signalHistory
+                : [{ r: 15, g: 22, b: 38, hex: '#0F1626', lum: 8 }];
+            const latest = samples[samples.length - 1];
 
-            state.centerX = state.width / 2;
-            state.centerY = state.height / 2;
-            state.scale = Math.min(state.width, state.height) * 0.36;
-            state.gridSize = Math.max(20, Math.min(36, Math.round(state.scale / 9)));
+            const outW = 1280;
+            const outH = 860;
+            const outCanvas = document.createElement('canvas');
+            outCanvas.width = outW;
+            outCanvas.height = outH;
+            const octx = outCanvas.getContext('2d');
+
+            octx.fillStyle = '#07090e';
+            octx.fillRect(0, 0, outW, outH);
+
+            // Top screenshot area (current rendered scene + reticle)
+            const shotX = 24;
+            const shotY = 24;
+            const shotW = outW - 48;
+            const shotH = 590;
+            octx.save();
+            octx.beginPath();
+            octx.roundRect(shotX, shotY, shotW, shotH, 16);
+            octx.clip();
+            octx.drawImage(canvas, shotX, shotY, shotW, shotH);
+            octx.restore();
+            octx.strokeStyle = 'rgba(255,255,255,0.16)';
+            octx.lineWidth = 2;
+            octx.beginPath();
+            octx.roundRect(shotX, shotY, shotW, shotH, 16);
+            octx.stroke();
+
+            // Bottom telemetry panel: Signal + Human-Range Audio bar
+            const panelX = 24;
+            const panelY = 634;
+            const panelW = outW - 48;
+            const panelH = 202;
+            octx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+            octx.beginPath();
+            octx.roundRect(panelX, panelY, panelW, panelH, 16);
+            octx.fill();
+            octx.strokeStyle = 'rgba(255,255,255,0.14)';
+            octx.stroke();
+
+            octx.fillStyle = '#f8fafc';
+            octx.font = 'bold 16px Inter, sans-serif';
+            octx.fillText('SCREENSHOT + CENTER SIGNAL + HUMAN AUDIO', panelX + 20, panelY + 32);
+
+            octx.fillStyle = '#94a3b8';
+            octx.font = '12px monospace';
+            octx.fillText(
+                `Sensor: ${latest.hex} rgb(${latest.r},${latest.g},${latest.b}) LUM ${latest.lum}%  |  Audio: ${state.audioFreq} Hz (Human Range 80–4000 Hz, ${state.audioEnabled ? 'ACTIVE' : 'STANDBY'})`,
+                panelX + 20,
+                panelY + 54
+            );
+
+            // Color signal strip
+            const stripX = panelX + 20;
+            const stripY = panelY + 70;
+            const stripW = panelW - 40;
+            const stripH = 38;
+            const stepW = stripW / samples.length;
+            for (let i = 0; i < samples.length; i++) {
+                const s = samples[i];
+                octx.fillStyle = `rgb(${s.r}, ${s.g}, ${s.b})`;
+                octx.fillRect(stripX + i * stepW, stripY, Math.ceil(stepW + 0.5), stripH);
+            }
+
+            // Human-range frequency marker bar (80 Hz -> 4000 Hz)
+            const barY = panelY + 126;
+            const barH = 24;
+            const freqRatio = (clampHumanAudioFreq(state.audioFreq) - 80) / (4000 - 80);
+            octx.fillStyle = 'rgba(2, 6, 23, 0.8)';
+            octx.fillRect(stripX, barY, stripW, barH);
+            octx.fillStyle = '#38bdf8';
+            octx.fillRect(stripX, barY, Math.max(8, stripW * freqRatio), barH);
+            octx.fillStyle = '#e2e8f0';
+            octx.font = '11px monospace';
+            octx.fillText(`80 Hz`, stripX + 6, barY + 16);
+            octx.fillText(`${state.audioFreq} Hz`, stripX + stripW * 0.46, barY + 16);
+            octx.fillText(`4000 Hz`, stripX + stripW - 64, barY + 16);
+
+            shutterFlash.style.opacity = '0.85';
+            setTimeout(() => { shutterFlash.style.opacity = '0'; }, 120);
+
+            const link = document.createElement('a');
+            link.download = `serpent-single-screenshot-${Date.now()}.png`;
+            link.href = outCanvas.toDataURL('image/png');
+            link.click();
         }
 
         /**
@@ -974,7 +1161,8 @@
 
         captureBtn.addEventListener('click', captureSnapshot);
         saveSignalBtn.addEventListener('click', saveSignalPng);
-
+        audioToggleBtn.addEventListener('click', toggleHumanAudio);
+        singlePngBtn.addEventListener('click', saveSingleScreenshotPng);
         filterSelect.addEventListener('change', (e) => {
             state.screenFilter = e.target.value;
         });
