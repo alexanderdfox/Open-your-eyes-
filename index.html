@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Serpent Symbol Grid</title>
+    <!-- Tailwind CSS for clean, responsive UI controls -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #07090e;
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+        /* Custom subtle range slider styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.12);
+            height: 6px;
+            border-radius: 9999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        /* Glassmorphism floating panel */
+        .control-panel {
+            background: rgba(11, 15, 25, 0.78);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+        }
+    </style>
+</head>
+<body class="relative bg-[#07090e]">
+
+    <!-- Full-viewport High-DPI Canvas -->
+    <canvas id="sceneCanvas"></canvas>
+
+    <!-- Floating Header Badge (Top Left) -->
+    <div class="fixed top-4 left-4 z-10 pointer-events-none flex items-center gap-3 control-panel px-4 py-2.5 rounded-2xl">
+        <div class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_12px_rgba(52,211,153,0.9)]"></div>
+        <div>
+            <h1 class="text-sm font-bold tracking-wide text-white leading-tight">SERPENT SYMBOL</h1>
+            <p class="text-[11px] text-slate-400 font-medium">Interactive Grid Animation</p>
+        </div>
+    </div>
+
+    <!-- Floating Controls Panel (Bottom Center on mobile, Bottom Right on desktop) -->
+    <div class="fixed bottom-4 left-1/2 -translate-x-1/2 sm:left-auto sm:right-4 sm:translate-x-0 z-20 control-panel rounded-2xl p-4 w-[92vw] max-w-sm text-xs transition-all duration-300">
+        <!-- Collapse/Expand Header -->
+        <div class="flex items-center justify-between mb-3 pb-2 border-b border-white/10">
+            <span class="font-semibold uppercase tracking-wider text-slate-300 text-[11px]">Controls</span>
+            <button id="togglePanelBtn" class="text-slate-400 hover:text-white transition px-2 py-0.5 rounded-md hover:bg-white/10">
+                Hide
+            </button>
+        </div>
+
+        <div id="panelBody" class="space-y-3.5">
+            <!-- Row 1: Play/Pause & Grid Toggle -->
+            <div class="grid grid-cols-2 gap-2">
+                <button id="playPauseBtn" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/30 hover:bg-sky-500/30 active:scale-[0.98] transition cursor-pointer">
+                    <span id="playPauseIcon">⏸</span>
+                    <span id="playPauseText">Pause</span>
+                </button>
+                <button id="gridToggleBtn" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-semibold bg-white/5 text-slate-200 border border-white/10 hover:bg-white/10 active:scale-[0.98] transition cursor-pointer">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400" id="gridDot"></span>
+                    <span>Grid: On</span>
+                </button>
+            </div>
+
+            <!-- Row 2: Mode Selector -->
+            <div>
+                <label class="block text-[11px] font-medium text-slate-400 mb-1.5">Movement Mode</label>
+                <div class="grid grid-cols-2 gap-1.5 bg-black/30 p-1 rounded-xl border border-white/5">
+                    <button id="modeSymbolBtn" class="py-1.5 px-2 rounded-lg font-medium transition cursor-pointer bg-white/15 text-white shadow">
+                        Symbol Path
+                    </button>
+                    <button id="modeFreeBtn" class="py-1.5 px-2 rounded-lg font-medium transition cursor-pointer text-slate-400 hover:text-white">
+                        Free Grid Slither
+                    </button>
+                </div>
+            </div>
+
+            <!-- Row 3: Palette Selector -->
+            <div>
+                <label for="paletteSelect" class="block text-[11px] font-medium text-slate-400 mb-1.5">Color Palette</label>
+                <select id="paletteSelect" class="w-full bg-black/40 border border-white/15 text-slate-100 rounded-xl px-3 py-2 text-xs font-medium outline-none focus:border-sky-400 transition cursor-pointer">
+                    <option value="rainbow">Rainbow Serpent (HSL Spectrum)</option>
+                    <option value="cyber">Neon Cyber (Electric Blue & Magenta)</option>
+                    <option value="bronze">Golden Bronze (Metallic & Patina)</option>
+                    <option value="emerald">Emerald & Gold (Mystic Forest)</option>
+                </select>
+            </div>
+
+            <!-- Row 4: Speed Slider -->
+            <div>
+                <div class="flex items-center justify-between mb-1.5">
+                    <label for="speedSlider" class="text-[11px] font-medium text-slate-400">Slither Speed</label>
+                    <span id="speedValue" class="text-[11px] font-mono text-sky-300">1.0×</span>
+                </div>
+                <input id="speedSlider" type="range" min="0.2" max="2.5" step="0.1" value="1.0" class="w-full">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Serpent Symbol Grid Application
+         * Recreates the circular geometric symbol (outer ring, inner ring, and five 3-pronged combs/forks)
+         * using animated, undulating, colorful glowing snakes over a responsive square grid.
+         */
+
+        const canvas = document.getElementById('sceneCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // UI Elements
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const playPauseIcon = document.getElementById('playPauseIcon');
+        const playPauseText = document.getElementById('playPauseText');
+        const gridToggleBtn = document.getElementById('gridToggleBtn');
+        const gridDot = document.getElementById('gridDot');
+        const modeSymbolBtn = document.getElementById('modeSymbolBtn');
+        const modeFreeBtn = document.getElementById('modeFreeBtn');
+        const paletteSelect = document.getElementById('paletteSelect');
+        const speedSlider = document.getElementById('speedSlider');
+        const speedValue = document.getElementById('speedValue');
+        const togglePanelBtn = document.getElementById('togglePanelBtn');
+        const panelBody = document.getElementById('panelBody');
+
+        // Application State
+        let state = {
+            isPlaying: true,
+            showGrid: true,
+            mode: 'symbol', // 'symbol' | 'free'
+            palette: 'rainbow',
+            speed: 1.0,
+            time: 0,
+            width: 0,
+            height: 0,
+            dpr: 1,
+            centerX: 0,
+            centerY: 0,
+            scale: 1,
+            gridSize: 28,
+            // Track morph factor for Free Grid Slither (0 = exact symbol, 1 = wandering)
+            wanderPhase: 0
+        };
+
+        // Color Palettes returning HSL or Hex color stops based on snake index & segment ratio t (0=tail, 1=head)
+        const palettes = {
+            rainbow: (snakeId, t, time) => {
+                const hue = (snakeId * 47 + t * 140 + time * 35) % 360;
+                const light = 48 + Math.sin(t * Math.PI) * 18;
+                return `hsl(${hue}, 95%, ${light}%)`;
+            },
+            cyber: (snakeId, t, time) => {
+                const stops = [190, 220, 285, 325, 175]; // cyan, electric blue, purple, magenta, aqua
+                const base = stops[snakeId % stops.length];
+                const hue = (base + Math.sin(t * 4 + time * 2) * 18) % 360;
+                const light = 50 + t * 16;
+                return `hsl(${hue}, 100%, ${light}%)`;
+            },
+            bronze: (snakeId, t, time) => {
+                // Inspired by the antique golden bronze & verdigris patina from the reference
+                const isPatina = snakeId % 4 === 1;
+                if (isPatina) {
+                    const hue = 175 + Math.sin(t * 3 + time) * 15;
+                    return `hsl(${hue}, 65%, ${38 + t * 24}%)`;
+                }
+                const hue = 32 + Math.sin(t * 4 + time) * 10;
+                const light = 36 + Math.pow(t, 0.7) * 32;
+                return `hsl(${hue}, 78%, ${light}%)`;
+            },
+            emerald: (snakeId, t, time) => {
+                const isGold = snakeId % 3 === 0;
+                if (isGold) {
+                    const hue = 44 + Math.sin(t * 3 + time) * 8;
+                    return `hsl(${hue}, 90%, ${45 + t * 22}%)`;
+                }
+                const hue = 148 + Math.sin(t * 5 + time) * 18;
+                return `hsl(${hue}, 82%, ${38 + t * 24}%)`;
+            }
+        };
+
+        /**
+         * Utility: Resize canvas crisply for High-DPI displays
+         */
+        function resizeCanvas() {
+            state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+            state.width = window.innerWidth;
+            state.height = window.innerHeight;
+            canvas.width = Math.floor(state.width * state.dpr);
+            canvas.height = Math.floor(state.height * state.dpr);
+            canvas.style.width = state.width + 'px';
+            canvas.style.height = state.height + 'px';
+            ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+            state.centerX = state.width / 2;
+            state.centerY = state.height / 2;
+            // Scale symbol to fit comfortably on screen with margin
+            const minDim = Math.min(state.width, state.height);
+            state.scale = minDim * 0.40; // Outer circle radius in pixels
+            state.gridSize = Math.max(22, Math.min(32, Math.round(minDim / 26)));
+        }
+
+        /**
+         * Builds the parametric path functions for the complete symbol.
+         * Coordinates are normalized to unit circle (outer radius = 1.0).
+         */
+        class Snake {
+            constructor(options) {
+                this.id = options.id;
+                this.pathFn = options.pathFn; // (u) => { x, y } where u in [0, 1]
+                this.length = options.length || 0.24; // Fraction of path covered
+                this.segments = options.segments || 28;
+                this.baseSpeed = options.speed || 0.14;
+                this.phaseOffset = options.phaseOffset || 0;
+                this.width = options.width || 11;
+                this.wiggleAmp = options.wiggleAmp || 0.018;
+                this.wiggleFreq = options.wiggleFreq || 14;
+                this.loop = options.loop !== undefined ? options.loop : true;
+                this.direction = options.direction || 1;
+                this.wanderSeed = Math.random() * Math.PI * 2;
+            }
+
+            /**
+             * Evaluate world position for a normalized path parameter u
+             */
+            getPoint(u, time, wanderAmount) {
+                let pt;
+                if (this.loop) {
+                    const wrapped = ((u % 1) + 1) % 1;
+                    pt = this.pathFn(wrapped);
+                } else {
+                    const clamped = Math.max(0, Math.min(1, u));
+                    pt = this.pathFn(clamped);
+                }
+
+                // Compute small tangent for perpendicular undulation (slither motion)
+                const eps = 0.004;
+                const uNext = this.loop ? ((u + eps) % 1 + 1) % 1 : Math.min(1, u + eps);
+                const uPrev = this.loop ? ((u - eps) % 1 + 1) % 1 : Math.max(0, u - eps);
+                const pNext = this.pathFn(uNext);
+                const pPrev = this.pathFn(uPrev);
+                let dx = pNext.x - pPrev.x;
+                let dy = pNext.y - pPrev.y;
+                const len = Math.hypot(dx, dy) || 1;
+                const nx = -dy / len;
+                const ny = dx / len;
+
+                // Smooth writhing undulation
+                const wave = Math.sin(u * this.wiggleFreq - time * 5.2 + this.id * 1.7) * this.wiggleAmp;
+
+                let x = pt.x + nx * wave;
+                let y = pt.y + ny * wave;
+
+                // Free Grid Slither mode: periodically wander outwards into grid space
+                if (wanderAmount > 0.001) {
+                    const angle = this.wanderSeed + u * 5 + time * 1.2 + this.id * 0.9;
+                    const drift = 0.28 * wanderAmount;
+                    // Snap subtly toward grid feel while keeping fluid motion
+                    const wx = Math.cos(angle) * drift + Math.sin(time * 2.1 + u * 8) * 0.08 * wanderAmount;
+                    const wy = Math.sin(angle * 1.15) * drift + Math.cos(time * 1.9 + u * 7) * 0.08 * wanderAmount;
+                    x += wx;
+                    y += wy;
+                }
+
+                return {
+                    x: state.centerX + x * state.scale,
+                    y: state.centerY + y * state.scale
+                };
+            }
+
+            draw(ctx, time, wanderAmount) {
+                const headU = this.loop
+                    ? (this.phaseOffset + time * this.baseSpeed * this.direction)
+                    : (0.5 + 0.5 * Math.sin(time * this.baseSpeed * 3.2 + this.phaseOffset * Math.PI * 2));
+
+                const points = [];
+                for (let i = 0; i <= this.segments; i++) {
+                    const t = i / this.segments; // 0 = tail, 1 = head
+                    let u;
+                    if (this.loop) {
+                        u = headU - (1 - t) * this.length * this.direction;
+                    } else {
+                        // Bounce smoothly along non-looping comb/fork paths
+                        const span = 0.28;
+                        u = headU - (1 - t) * span;
+                    }
+                    points.push(this.getPoint(u, time, wanderAmount));
+                }
+
+                const colorFn = palettes[state.palette] || palettes.rainbow;
+
+                // Draw outer soft glow pass
+                ctx.save();
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                // Draw body segments from tail to head with tapering & subtle scale rings
+                for (let i = 0; i < points.length - 1; i++) {
+                    const t = i / (points.length - 1);
+                    const p1 = points[i];
+                    const p2 = points[i + 1];
+
+                    // Tapered thickness: thin tail, plump body, slightly sculpted neck
+                    const thickness = Math.max(1.8, this.width * (0.22 + 0.88 * Math.sin(Math.pow(t, 0.72) * Math.PI * 0.85)));
+                    const color = colorFn(this.id, t, time);
+
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = thickness * (state.scale / 280);
+                    ctx.shadowColor = color;
+                    ctx.shadowBlur = t > 0.7 ? 14 : 6;
+                    ctx.stroke();
+
+                    // Subtle dorsal scale highlight every 2 segments
+                    if (i % 2 === 0 && i > 2) {
+                        ctx.beginPath();
+                        ctx.arc(p1.x, p1.y, (thickness * 0.22) * (state.scale / 280), 0, Math.PI * 2);
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+                        ctx.shadowBlur = 0;
+                        ctx.fill();
+                    }
+                }
+
+                // Draw sculpted glowing snake head & animated eyes
+                const head = points[points.length - 1];
+                const neck = points[Math.max(0, points.length - 3)];
+                const heading = Math.atan2(head.y - neck.y, head.x - neck.x);
+                const headSize = this.width * 0.65 * (state.scale / 280);
+                const headColor = colorFn(this.id, 1.0, time);
+
+                ctx.save();
+                ctx.translate(head.x, head.y);
+                ctx.rotate(heading);
+
+                // Subtle flickering forked tongue occasionally
+                if (Math.sin(time * 7 + this.id * 3.1) > 0.78) {
+                    ctx.beginPath();
+                    ctx.moveTo(headSize * 0.8, 0);
+                    ctx.lineTo(headSize * 1.9, 0);
+                    ctx.lineTo(headSize * 2.35, -headSize * 0.35);
+                    ctx.moveTo(headSize * 1.9, 0);
+                    ctx.lineTo(headSize * 2.35, headSize * 0.35);
+                    ctx.strokeStyle = '#ff4d6d';
+                    ctx.lineWidth = Math.max(1, headSize * 0.16);
+                    ctx.shadowColor = '#ff4d6d';
+                    ctx.shadowBlur = 6;
+                    ctx.stroke();
+                }
+
+                // Head diamond/oval shape
+                ctx.beginPath();
+                ctx.ellipse(0, 0, headSize * 1.15, headSize * 0.78, 0, 0, Math.PI * 2);
+                ctx.fillStyle = headColor;
+                ctx.shadowColor = headColor;
+                ctx.shadowBlur = 18;
+                ctx.fill();
+
+                // Bright crown highlight
+                ctx.beginPath();
+                ctx.ellipse(headSize * 0.1, 0, headSize * 0.55, headSize * 0.35, 0, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+                ctx.shadowBlur = 0;
+                ctx.fill();
+
+                // Two glowing animated eyes tracking forward
+                const eyeOffsetX = headSize * 0.35;
+                const eyeOffsetY = headSize * 0.42;
+                const eyeRadius = Math.max(1.3, headSize * 0.22);
+
+                [-eyeOffsetY, eyeOffsetY].forEach(ey => {
+                    ctx.beginPath();
+                    ctx.arc(eyeOffsetX, ey, eyeRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = '#07090e';
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.arc(eyeOffsetX + eyeRadius * 0.25, ey, eyeRadius * 0.55, 0, Math.PI * 2);
+                    ctx.fillStyle = '#fef08a';
+                    ctx.fill();
+                });
+
+                ctx.restore();
+                ctx.restore();
+            }
+        }
+
+        /**
+         * Helper to create a continuous serpentine path tracing a 3-pronged comb/fork/trident
+         * centered at (cx, cy), rotated by angle `rot`, scaled by `size`.
+         */
+        function createCombPath(cx, cy, rot, size, stemLen = 0.22) {
+            const cos = Math.cos(rot);
+            const sin = Math.sin(rot);
+            const toWorld = (lx, ly) => ({
+                x: cx + (lx * cos - ly * sin) * size,
+                y: cy + (lx * sin + ly * cos) * size
+            });
+
+            // Define waypoints tracing: stem -> crossbar -> outer left prong -> up -> middle prong -> down -> right prong -> crossbar -> stem
+            const w = 0.42;   // half width of comb
+            const h = 0.52;   // length of prongs
+            const crossbarY = -0.1;
+
+            const waypoints = [
+                toWorld(0, crossbarY - stemLen), // Start at stem tip
+                toWorld(0, crossbarY),           // Crossbar center
+                toWorld(-w, crossbarY),          // Left shoulder
+                toWorld(-w, crossbarY + h),      // Left prong outer tip
+                toWorld(-w * 0.48, crossbarY + h),
+                toWorld(-w * 0.48, crossbarY + 0.08),
+                toWorld(-w * 0.18, crossbarY + 0.08),
+                toWorld(-w * 0.18, crossbarY + h), // Middle-left
+                toWorld(w * 0.18, crossbarY + h),  // Middle-right
+                toWorld(w * 0.18, crossbarY + 0.08),
+                toWorld(w * 0.48, crossbarY + 0.08),
+                toWorld(w * 0.48, crossbarY + h),
+                toWorld(w, crossbarY + h),       // Right prong outer tip
+                toWorld(w, crossbarY),           // Right shoulder
+                toWorld(0, crossbarY),           // Back to center
+                toWorld(0, crossbarY - stemLen)  // Return to stem
+            ];
+
+            // Precompute cumulative segment lengths for uniform parameterization
+            const segLengths = [0];
+            let total = 0;
+            for (let i = 1; i < waypoints.length; i++) {
+                const d = Math.hypot(waypoints[i].x - waypoints[i - 1].x, waypoints[i].y - waypoints[i - 1].y);
+                total += d;
+                segLengths.push(total);
+            }
+
+            return (u) => {
+                const target = ((u % 1) + 1) % 1 * total;
+                for (let i = 1; i < segLengths.length; i++) {
+                    if (target <= segLengths[i]) {
+                        const t = (target - segLengths[i - 1]) / (segLengths[i] - segLengths[i - 1] || 1);
+                        return {
+                            x: waypoints[i - 1].x + (waypoints[i].x - waypoints[i - 1].x) * t,
+                            y: waypoints[i - 1].y + (waypoints[i].y - waypoints[i - 1].y) * t
+                        };
+                    }
+                }
+                return waypoints[0];
+            };
+        }
+
+        // Build all snakes representing the complete geometric symbol
+        const snakes = [];
+        let idCounter = 0;
+
+        // 1. OUTER RING (radius = 1.0) - 4 colorful interlocking serpents chasing clockwise & counter-clockwise
+        for (let i = 0; i < 4; i++) {
+            snakes.push(new Snake({
+                id: idCounter++,
+                pathFn: (u) => {
+                    const a = u * Math.PI * 2;
+                    return { x: Math.cos(a), y: Math.sin(a) };
+                },
+                length: 0.21,
+                segments: 34,
+                speed: 0.085,
+                phaseOffset: i * 0.25,
+                width: 12.5,
+                wiggleAmp: 0.02,
+                wiggleFreq: 18,
+                direction: 1
+            }));
+        }
+
+        // 2. INNER RING (radius = 0.44) - 2 energetic serpents orbiting counter-clockwise
+        const innerRadius = 0.44;
+        for (let i = 0; i < 2; i++) {
+            snakes.push(new Snake({
+                id: idCounter++,
+                pathFn: (u) => {
+                    const a = u * Math.PI * 2;
+                    return { x: Math.cos(a) * innerRadius, y: Math.sin(a) * innerRadius };
+                },
+                length: 0.36,
+                segments: 28,
+                speed: 0.14,
+                phaseOffset: i * 0.5,
+                width: 11.5,
+                wiggleAmp: 0.018,
+                wiggleFreq: 14,
+                direction: -1
+            }));
+        }
+
+        // 3. CENTRAL 3-PRONGED COMB (inside the inner ring, pointing down from the top)
+        const centerCombPath = createCombPath(0, -0.05, 0, 0.58, 0.42);
+        snakes.push(new Snake({
+            id: idCounter++,
+            pathFn: centerCombPath,
+            length: 0.35,
+            segments: 30,
+            speed: 0.16,
+            phaseOffset: 0.0,
+            width: 10.5,
+            wiggleAmp: 0.012,
+            wiggleFreq: 20,
+            direction: 1
+        }));
+        snakes.push(new Snake({
+            id: idCounter++,
+            pathFn: centerCombPath,
+            length: 0.28,
+            segments: 26,
+            speed: 0.16,
+            phaseOffset: 0.52,
+            width: 9.5,
+            wiggleAmp: 0.012,
+            wiggleFreq: 20,
+            direction: 1
+        }));
+
+        // 4. FOUR DIAGONAL 3-PRONGED COMBS
+        // - Top-Left (-135 deg) & Bottom-Right (+45 deg): pointing OUTWARD from the inner ring
+        // - Top-Right (-45 deg) & Bottom-Left (+135 deg): pointing INWARD from the outer ring
+        const diagConfigs = [
+            { angle: -Math.PI * 0.75, r: 0.68, rot: Math.PI * 0.25,  dir: 1 },  // Top-Left (outward)
+            { angle: Math.PI * 0.25,  r: 0.68, rot: -Math.PI * 0.75, dir: -1 }, // Bottom-Right (outward)
+            { angle: -Math.PI * 0.25, r: 0.74, rot: -Math.PI * 0.25, dir: 1 },  // Top-Right (inward)
+            { angle: Math.PI * 0.75,  r: 0.74, rot: Math.PI * 0.75,  dir: -1 }  // Bottom-Left (inward)
+        ];
+
+        diagConfigs.forEach((cfg, idx) => {
+            const cx = Math.cos(cfg.angle) * cfg.r;
+            const cy = Math.sin(cfg.angle) * cfg.r;
+            const combPath = createCombPath(cx, cy, cfg.rot, 0.42, 0.28);
+
+            snakes.push(new Snake({
+                id: idCounter++,
+                pathFn: combPath,
+                length: 0.44,
+                segments: 26,
+                speed: 0.17 + idx * 0.01,
+                phaseOffset: idx * 0.23,
+                width: 9.5,
+                wiggleAmp: 0.01,
+                wiggleFreq: 18,
+                direction: cfg.dir
+            }));
+        });
+
+        /**
+         * Draw the subtle dark square grid in the background
+         */
+        function drawGrid() {
+            if (!state.showGrid) return;
+            const g = state.gridSize;
+            const offsetX = state.centerX % g;
+            const offsetY = state.centerY % g;
+
+            ctx.save();
+            ctx.beginPath();
+            for (let x = offsetX; x < state.width; x += g) {
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, state.height);
+            }
+            for (let y = offsetY; y < state.height; y += g) {
+                ctx.moveTo(0, y);
+                ctx.lineTo(state.width, y);
+            }
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.075)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // Subtle intersection dots for crisp geometric feel
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.13)';
+            for (let x = offsetX; x < state.width; x += g) {
+                for (let y = offsetY; y < state.height; y += g) {
+                    ctx.fillRect(x - 1, y - 1, 2, 2);
+                }
+            }
+            ctx.restore();
+        }
+
+        /**
+         * Draw a very faint glowing blueprint guide of the underlying symbol
+         * so the viewer can always appreciate the exact geometric harmony.
+         */
+        function drawSymbolBlueprint(wanderAmount) {
+            const alpha = state.mode === 'free' ? 0.12 * (1 - wanderAmount * 0.6) : 0.14;
+            ctx.save();
+            ctx.translate(state.centerX, state.centerY);
+            ctx.strokeStyle = state.palette === 'bronze'
+                ? `rgba(217, 165, 92, ${alpha})`
+                : `rgba(148, 163, 184, ${alpha})`;
+            ctx.lineWidth = Math.max(2, state.scale * 0.014);
+
+            // Outer ring
+            ctx.beginPath();
+            ctx.arc(0, 0, state.scale, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Inner ring
+            ctx.beginPath();
+            ctx.arc(0, 0, state.scale * innerRadius, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        /**
+         * Main Animation Loop
+         */
+        let lastTimestamp = performance.now();
+
+        function animate(timestamp) {
+            const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+            lastTimestamp = timestamp;
+
+            if (state.isPlaying) {
+                state.time += dt * state.speed;
+                if (state.mode === 'free') {
+                    state.wanderPhase += dt * state.speed * 0.55;
+                }
+            }
+
+            // Smooth wander amount oscillating between 0 (exact symbol) and 1 (free grid slither)
+            const targetWander = state.mode === 'free'
+                ? 0.5 - 0.5 * Math.cos(state.wanderPhase)
+                : 0;
+
+            // Clear frame with deep radial gradient vignette
+            const bgGrad = ctx.createRadialGradient(
+                state.centerX, state.centerY, state.scale * 0.1,
+                state.centerX, state.centerY, Math.max(state.width, state.height) * 0.72
+            );
+            bgGrad.addColorStop(0, '#0f1626');
+            bgGrad.addColorStop(0.55, '#080c14');
+            bgGrad.addColorStop(1, '#04060a');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, state.width, state.height);
+
+            // Render layers
+            drawGrid();
+            drawSymbolBlueprint(targetWander);
+
+            // Draw all animated snakes
+            for (const snake of snakes) {
+                snake.draw(ctx, state.time, targetWander);
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // --- Interactive Event Listeners ---
+
+        playPauseBtn.addEventListener('click', () => {
+            state.isPlaying = !state.isPlaying;
+            playPauseIcon.textContent = state.isPlaying ? '⏸' : '▶';
+            playPauseText.textContent = state.isPlaying ? 'Pause' : 'Play';
+            playPauseBtn.classList.toggle('bg-sky-500/20', state.isPlaying);
+            playPauseBtn.classList.toggle('bg-amber-500/20', !state.isPlaying);
+            playPauseBtn.classList.toggle('text-sky-300', state.isPlaying);
+            playPauseBtn.classList.toggle('text-amber-300', !state.isPlaying);
+        });
+
+        gridToggleBtn.addEventListener('click', () => {
+            state.showGrid = !state.showGrid;
+            gridToggleBtn.querySelector('span:last-child').textContent = state.showGrid ? 'Grid: On' : 'Grid: Off';
+            gridDot.className = state.showGrid
+                ? 'w-2 h-2 rounded-full bg-emerald-400'
+                : 'w-2 h-2 rounded-full bg-slate-500';
+        });
+
+        function updateModeUI() {
+            const isSymbol = state.mode === 'symbol';
+            modeSymbolBtn.className = isSymbol
+                ? 'py-1.5 px-2 rounded-lg font-medium transition cursor-pointer bg-white/15 text-white shadow'
+                : 'py-1.5 px-2 rounded-lg font-medium transition cursor-pointer text-slate-400 hover:text-white';
+            modeFreeBtn.className = !isSymbol
+                ? 'py-1.5 px-2 rounded-lg font-medium transition cursor-pointer bg-white/15 text-white shadow'
+                : 'py-1.5 px-2 rounded-lg font-medium transition cursor-pointer text-slate-400 hover:text-white';
+        }
+
+        modeSymbolBtn.addEventListener('click', () => {
+            state.mode = 'symbol';
+            updateModeUI();
+        });
+
+        modeFreeBtn.addEventListener('click', () => {
+            state.mode = 'free';
+            state.wanderPhase = 0;
+            updateModeUI();
+        });
+
+        paletteSelect.addEventListener('change', (e) => {
+            state.palette = e.target.value;
+        });
+
+        speedSlider.addEventListener('input', (e) => {
+            state.speed = parseFloat(e.target.value);
+            speedValue.textContent = state.speed.toFixed(1) + '×';
+        });
+
+        togglePanelBtn.addEventListener('click', () => {
+            const isHidden = panelBody.classList.toggle('hidden');
+            togglePanelBtn.textContent = isHidden ? 'Show' : 'Hide';
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // Initialize on window load
+        window.onload = function () {
+            resizeCanvas();
+            lastTimestamp = performance.now();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
