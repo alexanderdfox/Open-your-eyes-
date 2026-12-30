@@ -70,17 +70,25 @@
     <!-- Full-viewport High-DPI Canvas -->
     <canvas id="sceneCanvas"></canvas>
 
+    <!-- Visual shutter flash overlay -->
+    <div id="shutterFlash" class="fixed inset-0 bg-white pointer-events-none opacity-0 transition-opacity duration-300 z-50"></div>
+
     <!-- Floating Header Badge (Top Left) -->
     <div class="fixed top-4 left-4 z-10 pointer-events-none flex items-center gap-3 control-panel px-4 py-2.5 rounded-2xl">
-        <div class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_12px_rgba(52,211,153,0.9)]"></div>
+        <div id="statusDot" class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_12px_rgba(52,211,153,0.9)]"></div>
         <div>
             <h1 class="text-sm font-bold tracking-wide text-white leading-tight">SERPENT SYMBOL</h1>
-            <p class="text-[11px] text-slate-400 font-medium">Interactive Grid Animation</p>
+            <p id="statusSubtitle" class="text-[11px] text-slate-400 font-medium">Virtual Center Sensor</p>
         </div>
     </div>
 
+    <!-- Floating Status / Error Toast -->
+    <div id="toastMsg" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 control-panel px-4 py-2 rounded-xl text-xs font-medium text-amber-200 border border-amber-400/30 opacity-0 pointer-events-none transition-opacity duration-300">
+        Sensor status
+    </div>
+
     <!-- Floating Controls Panel (Bottom Center on mobile, Bottom Right on desktop) -->
-    <div class="fixed bottom-4 left-1/2 -translate-x-1/2 sm:left-auto sm:right-4 sm:translate-x-0 z-20 control-panel rounded-2xl p-4 w-[92vw] max-w-sm text-xs transition-all duration-300">
+    <div class="fixed bottom-4 left-1/2 -translate-x-1/2 sm:left-auto sm:right-4 sm:translate-x-0 z-20 control-panel rounded-2xl p-4 w-[92vw] max-w-sm text-xs transition-all duration-300 max-h-[82vh] overflow-y-auto">
         <!-- Collapse/Expand Header -->
         <div class="flex items-center justify-between mb-3 pb-2 border-b border-white/10">
             <span class="font-semibold uppercase tracking-wider text-slate-300 text-[11px]">Controls</span>
@@ -90,6 +98,68 @@
         </div>
 
         <div id="panelBody" class="space-y-3.5">
+            <!-- Row 0: Virtual Center Sensor HUD -->
+            <div class="p-3 rounded-xl bg-white/5 border border-white/10 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                        Center Sensor
+                    </span>
+                    <button id="reticleToggleBtn" class="py-1 px-2 rounded-md text-[10px] font-medium bg-white/10 text-slate-200 border border-white/10 hover:bg-white/15 transition cursor-pointer">
+                        Reticle: On
+                    </button>
+                </div>
+
+                <!-- Live Color Swatch + Readouts -->
+                <div class="flex items-center gap-3">
+                    <div id="sensorSwatch" class="w-12 h-12 rounded-xl border border-white/20 shadow-inner shrink-0 transition-colors duration-75" style="background-color: #0f1626;"></div>
+                    <div class="flex-1 min-w-0 space-y-1 font-mono text-[11px]">
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-400">HEX</span>
+                            <span id="sensorHex" class="text-white font-semibold">#0F1626</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-400">RGB</span>
+                            <span id="sensorRgb" class="text-sky-300">rgb(15, 22, 38)</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-400">LUM</span>
+                            <span id="sensorLum" class="text-emerald-300">8%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Brightness Sparkline History -->
+                <div class="space-y-1">
+                    <div class="flex items-center justify-between text-[10px] text-slate-400">
+                        <span>Center Brightness History</span>
+                        <span class="font-mono">5×5 px avg</span>
+                    </div>
+                    <canvas id="sparklineCanvas" class="w-full h-10 rounded-lg bg-black/40 border border-white/10"></canvas>
+                </div>
+
+                <!-- Filter & Snapshot Row -->
+                <div class="flex items-center gap-2 pt-0.5">
+                    <select id="filterSelect" class="flex-1 bg-black/40 border border-white/15 text-slate-100 rounded-lg px-2 py-2 text-[11px] font-medium outline-none focus:border-sky-400 transition cursor-pointer">
+                        <option value="normal">Filter: Normal</option>
+                        <option value="grayscale">Filter: Grayscale</option>
+                        <option value="contrast">Filter: High Contrast</option>
+                        <option value="invert">Filter: Invert</option>
+                        <option value="nightvision">Filter: Night Vision</option>
+                    </select>
+                    <button id="captureBtn" class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg font-semibold bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-400/30 hover:bg-fuchsia-500/30 active:scale-[0.98] transition cursor-pointer text-[11px]">
+                        <span>📸</span>
+                        <span>Snapshot</span>
+                    </button>
+                </div>
+
+                <!-- Signal Recording Export -->
+                <button id="saveSignalBtn" class="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 hover:bg-emerald-500/30 active:scale-[0.98] transition cursor-pointer text-[11px]">
+                    <span>📈</span>
+                    <span>Save Signal PNG</span>
+                </button>
+            </div>
+
             <!-- Row 1: Play/Pause & Grid Toggle -->
             <div class="grid grid-cols-2 gap-2">
                 <button id="playPauseBtn" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/30 hover:bg-sky-500/30 active:scale-[0.98] transition cursor-pointer">
@@ -123,7 +193,20 @@
                     <option value="cyber">Neon Cyber (Electric Blue & Magenta)</option>
                     <option value="bronze">Golden Bronze (Metallic & Patina)</option>
                     <option value="emerald">Emerald & Gold (Mystic Forest)</option>
+                    <option value="custom">Custom (Pick Snake & Background)</option>
                 </select>
+            </div>
+
+            <!-- Row 3b: Custom Color Pickers -->
+            <div id="customColorsRow" class="hidden grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-white/5 border border-white/10">
+                <label class="flex items-center justify-between gap-2 text-[11px] text-slate-300 cursor-pointer">
+                    <span>Snakes</span>
+                    <input id="snakeColorPicker" type="color" value="#38bdf8" class="w-8 h-7 rounded cursor-pointer bg-transparent border-0">
+                </label>
+                <label class="flex items-center justify-between gap-2 text-[11px] text-slate-300 cursor-pointer">
+                    <span>Background</span>
+                    <input id="bgColorPicker" type="color" value="#0f1626" class="w-8 h-7 rounded cursor-pointer bg-transparent border-0">
+                </label>
             </div>
 
             <!-- Row 4: Speed Slider -->
@@ -138,16 +221,21 @@
     </div>
 
     <script>
-        /**
-         * Serpent Symbol Grid Application
-         * Recreates the circular geometric symbol (outer ring, inner ring, and five 3-pronged combs/forks)
-         * using animated, undulating, colorful glowing snakes over a responsive square grid.
-         */
-
+        // --- Core Canvas, UI References & Application State ---
         const canvas = document.getElementById('sceneCanvas');
         const ctx = canvas.getContext('2d');
+        const sparklineCanvas = document.getElementById('sparklineCanvas');
+        const sparkCtx = sparklineCanvas.getContext('2d');
 
-        // UI Elements
+        const shutterFlash = document.getElementById('shutterFlash');
+        const reticleToggleBtn = document.getElementById('reticleToggleBtn');
+        const sensorSwatch = document.getElementById('sensorSwatch');
+        const sensorHex = document.getElementById('sensorHex');
+        const sensorRgb = document.getElementById('sensorRgb');
+        const sensorLum = document.getElementById('sensorLum');
+        const filterSelect = document.getElementById('filterSelect');
+        const captureBtn = document.getElementById('captureBtn');
+        const saveSignalBtn = document.getElementById('saveSignalBtn');
         const playPauseBtn = document.getElementById('playPauseBtn');
         const playPauseIcon = document.getElementById('playPauseIcon');
         const playPauseText = document.getElementById('playPauseText');
@@ -156,147 +244,406 @@
         const modeSymbolBtn = document.getElementById('modeSymbolBtn');
         const modeFreeBtn = document.getElementById('modeFreeBtn');
         const paletteSelect = document.getElementById('paletteSelect');
+        const customColorsRow = document.getElementById('customColorsRow');
+        const snakeColorPicker = document.getElementById('snakeColorPicker');
+        const bgColorPicker = document.getElementById('bgColorPicker');
         const speedSlider = document.getElementById('speedSlider');
         const speedValue = document.getElementById('speedValue');
         const togglePanelBtn = document.getElementById('togglePanelBtn');
         const panelBody = document.getElementById('panelBody');
 
-        // Application State
-        let state = {
+        const state = {
+            width: window.innerWidth,
+            height: window.innerHeight,
+            dpr: window.devicePixelRatio || 1,
+            centerX: window.innerWidth / 2,
+            centerY: window.innerHeight / 2,
+            scale: Math.min(window.innerWidth, window.innerHeight) * 0.36,
+            gridSize: 28,
+            time: 0,
+            wanderPhase: 0,
             isPlaying: true,
             showGrid: true,
-            mode: 'symbol', // 'symbol' | 'free'
+            showReticle: true,
+            mode: 'symbol',
             palette: 'rainbow',
+            customSnakeColor: '#38bdf8',
+            customBgColor: '#0f1626',
+            screenFilter: 'normal',
             speed: 1.0,
-            time: 0,
-            width: 0,
-            height: 0,
-            dpr: 1,
-            centerX: 0,
-            centerY: 0,
-            scale: 1,
-            gridSize: 28,
-            // Track morph factor for Free Grid Slither (0 = exact symbol, 1 = wandering)
-            wanderPhase: 0
-        };
-
-        // Color Palettes returning HSL or Hex color stops based on snake index & segment ratio t (0=tail, 1=head)
-        const palettes = {
-            rainbow: (snakeId, t, time) => {
-                const hue = (snakeId * 47 + t * 140 + time * 35) % 360;
-                const light = 48 + Math.sin(t * Math.PI) * 18;
-                return `hsl(${hue}, 95%, ${light}%)`;
-            },
-            cyber: (snakeId, t, time) => {
-                const stops = [190, 220, 285, 325, 175]; // cyan, electric blue, purple, magenta, aqua
-                const base = stops[snakeId % stops.length];
-                const hue = (base + Math.sin(t * 4 + time * 2) * 18) % 360;
-                const light = 50 + t * 16;
-                return `hsl(${hue}, 100%, ${light}%)`;
-            },
-            bronze: (snakeId, t, time) => {
-                // Inspired by the antique golden bronze & verdigris patina from the reference
-                const isPatina = snakeId % 4 === 1;
-                if (isPatina) {
-                    const hue = 175 + Math.sin(t * 3 + time) * 15;
-                    return `hsl(${hue}, 65%, ${38 + t * 24}%)`;
-                }
-                const hue = 32 + Math.sin(t * 4 + time) * 10;
-                const light = 36 + Math.pow(t, 0.7) * 32;
-                return `hsl(${hue}, 78%, ${light}%)`;
-            },
-            emerald: (snakeId, t, time) => {
-                const isGold = snakeId % 3 === 0;
-                if (isGold) {
-                    const hue = 44 + Math.sin(t * 3 + time) * 8;
-                    return `hsl(${hue}, 90%, ${45 + t * 22}%)`;
-                }
-                const hue = 148 + Math.sin(t * 5 + time) * 18;
-                return `hsl(${hue}, 82%, ${38 + t * 24}%)`;
-            }
+            lumHistory: [],
+            signalHistory: []
         };
 
         /**
-         * Utility: Resize canvas crisply for High-DPI displays
+         * Returns the CSS canvas filter string for the active virtual camera filter
+         */
+        function getCanvasFilter() {
+            switch (state.screenFilter) {
+                case 'grayscale': return 'grayscale(100%)';
+                case 'contrast': return 'contrast(165%) saturate(125%)';
+                case 'invert': return 'invert(100%)';
+                case 'nightvision': return 'grayscale(100%) sepia(100%) hue-rotate(70deg) saturate(300%) contrast(130%)';
+                case 'normal':
+                default: return 'none';
+            }
+        }
+
+        /**
+         * Creates a continuous closed path function for a 3-pronged comb (trident)
+         * centered at (cx, cy), rotated by `rot` radians, with given `height` and `width`.
+         */
+        function createCombPath(cx, cy, rot, height, width) {
+            const hw = width / 2;
+            const hh = height / 2;
+            // Ordered vertices outlining a classic 3-pronged comb
+            const raw = [
+                { x: 0, y: -hh * 1.15 },       // Top stem tip
+                { x: 0, y: -hh * 0.35 },       // Crossbar center
+                { x: -hw, y: -hh * 0.35 },     // Left crossbar shoulder
+                { x: -hw, y: hh },             // Left prong tip
+                { x: -hw * 0.45, y: hh },      // Left prong inner
+                { x: -hw * 0.45, y: -hh * 0.15 },
+                { x: 0, y: -hh * 0.15 },
+                { x: 0, y: hh },               // Middle prong tip
+                { x: 0, y: -hh * 0.15 },
+                { x: hw * 0.45, y: -hh * 0.15 },
+                { x: hw * 0.45, y: hh },       // Right prong inner
+                { x: hw, y: hh },              // Right prong tip
+                { x: hw, y: -hh * 0.35 },      // Right crossbar shoulder
+                { x: 0, y: -hh * 0.35 }        // Return to crossbar center
+            ];
+
+            const cos = Math.cos(rot);
+            const sin = Math.sin(rot);
+            const pts = raw.map(p => ({
+                x: cx + p.x * cos - p.y * sin,
+                y: cy + p.x * sin + p.y * cos
+            }));
+
+            // Precompute cumulative segment lengths for uniform parameterization
+            const cumLen = [0];
+            let totalLen = 0;
+            for (let i = 1; i < pts.length; i++) {
+                totalLen += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+                cumLen.push(totalLen);
+            }
+            const closeDist = Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y);
+            totalLen += closeDist;
+
+            return function (u) {
+                const wrapped = ((u % 1) + 1) % 1;
+                const d = wrapped * totalLen;
+                for (let i = 1; i < pts.length; i++) {
+                    if (d <= cumLen[i]) {
+                        const segLen = cumLen[i] - cumLen[i - 1] || 1;
+                        const t = (d - cumLen[i - 1]) / segLen;
+                        return {
+                            x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t,
+                            y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t
+                        };
+                    }
+                }
+                const last = pts[pts.length - 1];
+                const t = closeDist ? (d - cumLen[cumLen.length - 1]) / closeDist : 0;
+                return {
+                    x: last.x + (pts[0].x - last.x) * t,
+                    y: last.y + (pts[0].y - last.y) * t
+                };
+            };
+        }
+
+        /**
+         * Sample a 5x5 pixel area at the exact center of the canvas
+         */
+        function sampleCenterPoint() {
+            try {
+                const size = 5;
+                const sx = Math.max(0, Math.floor(canvas.width / 2 - size / 2));
+                const sy = Math.max(0, Math.floor(canvas.height / 2 - size / 2));
+                const data = ctx.getImageData(sx, sy, size, size).data;
+
+                let r = 0, g = 0, b = 0;
+                const count = data.length / 4;
+                for (let i = 0; i < data.length; i += 4) {
+                    r += data[i];
+                    g += data[i + 1];
+                    b += data[i + 2];
+                }
+                r = Math.round(r / count);
+                g = Math.round(g / count);
+                b = Math.round(b / count);
+
+                const toHex = (n) => n.toString(16).padStart(2, '0').toUpperCase();
+                const hex = `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+                const lum = Math.round(((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255) * 100);
+
+                sensorSwatch.style.backgroundColor = hex;
+                sensorHex.textContent = hex;
+                sensorRgb.textContent = `rgb(${r}, ${g}, ${b})`;
+                sensorLum.textContent = `${lum}%`;
+
+                // Update sparkline history
+                state.lumHistory.push(lum);
+                if (state.lumHistory.length > 60) state.lumHistory.shift();
+                state.signalHistory.push({ r, g, b, hex, lum });
+                if (state.signalHistory.length > 240) state.signalHistory.shift();
+                drawSparkline();
+            } catch (e) {
+                // Ignore transient resize readback issues
+            }
+        }
+
+        /**
+         * Draw the rolling luminance sparkline in the HUD
+         */
+        function drawSparkline() {
+            const w = sparklineCanvas.width = sparklineCanvas.clientWidth || 200;
+            const h = sparklineCanvas.height = sparklineCanvas.clientHeight || 40;
+            sparkCtx.clearRect(0, 0, w, h);
+
+            if (state.lumHistory.length < 2) return;
+            sparkCtx.beginPath();
+            state.lumHistory.forEach((val, i) => {
+                const x = (i / 59) * w;
+                const y = h - (val / 100) * (h - 6) - 3;
+                if (i === 0) sparkCtx.moveTo(x, y);
+                else sparkCtx.lineTo(x, y);
+            });
+            sparkCtx.strokeStyle = '#34d399';
+            sparkCtx.lineWidth = 1.75;
+            sparkCtx.stroke();
+        }
+
+        /**
+         * Draw the toggleable targeting reticle at the center of the canvas
+         */
+        function drawCenterReticle() {
+            if (!state.showReticle) return;
+            ctx.save();
+            ctx.translate(state.centerX, state.centerY);
+            ctx.strokeStyle = 'rgba(52, 211, 153, 0.75)';
+            ctx.lineWidth = 1.5;
+
+            // Sampling ring
+            ctx.beginPath();
+            ctx.arc(0, 0, 14, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Crosshair ticks
+            ctx.beginPath();
+            ctx.moveTo(-22, 0); ctx.lineTo(-8, 0);
+            ctx.moveTo(8, 0); ctx.lineTo(22, 0);
+            ctx.moveTo(0, -22); ctx.lineTo(0, -8);
+            ctx.moveTo(0, 8); ctx.lineTo(0, 22);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        /**
+         * Capture a PNG snapshot with shutter flash feedback
+         */
+        function captureSnapshot() {
+            shutterFlash.style.opacity = '0.85';
+            setTimeout(() => { shutterFlash.style.opacity = '0'; }, 120);
+
+            const link = document.createElement('a');
+            link.download = `serpent-symbol-${Date.now()}.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+
+        /**
+         * Render and download the recorded center-point signal (color strip + luminance waveform) as a PNG
+         */
+        function saveSignalPng() {
+            const samples = state.signalHistory.length
+                ? state.signalHistory
+                : [{ r: 15, g: 22, b: 38, hex: '#0F1626', lum: 8 }];
+
+            const w = 960;
+            const h = 360;
+            const sigCanvas = document.createElement('canvas');
+            sigCanvas.width = w;
+            sigCanvas.height = h;
+            const sctx = sigCanvas.getContext('2d');
+
+            // Background
+            sctx.fillStyle = '#07090e';
+            sctx.fillRect(0, 0, w, h);
+
+            // Header
+            sctx.fillStyle = '#f8fafc';
+            sctx.font = 'bold 20px Inter, sans-serif';
+            sctx.fillText('SERPENT SYMBOL — CENTER SENSOR SIGNAL', 28, 38);
+
+            const latest = samples[samples.length - 1];
+            const minLum = Math.min(...samples.map(s => s.lum));
+            const maxLum = Math.max(...samples.map(s => s.lum));
+
+            sctx.fillStyle = '#94a3b8';
+            sctx.font = '13px monospace';
+            sctx.fillText(
+                `Samples: ${samples.length}  |  Latest: ${latest.hex} rgb(${latest.r}, ${latest.g}, ${latest.b})  |  LUM: ${latest.lum}% (min ${minLum}%, max ${maxLum}%)`,
+                28,
+                62
+            );
+
+            // Color strip band (recorded RGB signal over time)
+            const stripX = 28;
+            const stripY = 84;
+            const stripW = w - 56;
+            const stripH = 64;
+            const stepW = stripW / samples.length;
+
+            for (let i = 0; i < samples.length; i++) {
+                const s = samples[i];
+                sctx.fillStyle = `rgb(${s.r}, ${s.g}, ${s.b})`;
+                sctx.fillRect(stripX + i * stepW, stripY, Math.ceil(stepW + 0.5), stripH);
+            }
+            sctx.strokeStyle = 'rgba(255,255,255,0.2)';
+            sctx.strokeRect(stripX, stripY, stripW, stripH);
+
+            // Luminance waveform plot
+            const plotX = 28;
+            const plotY = 172;
+            const plotW = w - 56;
+            const plotH = 156;
+
+            sctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+            sctx.fillRect(plotX, plotY, plotW, plotH);
+            sctx.strokeStyle = 'rgba(255,255,255,0.14)';
+            sctx.strokeRect(plotX, plotY, plotW, plotH);
+
+            // Horizontal grid lines (25%, 50%, 75%)
+            sctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+            sctx.setLineDash([4, 4]);
+            [0.25, 0.5, 0.75].forEach(p => {
+                const gy = plotY + plotH * (1 - p);
+                sctx.beginPath();
+                sctx.moveTo(plotX, gy);
+                sctx.lineTo(plotX + plotW, gy);
+                sctx.stroke();
+            });
+            sctx.setLineDash([]);
+
+            // Signal curve
+            sctx.beginPath();
+            samples.forEach((s, i) => {
+                const x = plotX + (samples.length === 1 ? plotW / 2 : (i / (samples.length - 1)) * plotW);
+                const y = plotY + plotH - (s.lum / 100) * (plotH - 16) - 8;
+                if (i === 0) sctx.moveTo(x, y);
+                else sctx.lineTo(x, y);
+            });
+            sctx.strokeStyle = '#34d399';
+            sctx.lineWidth = 2.5;
+            sctx.stroke();
+
+            shutterFlash.style.opacity = '0.55';
+            setTimeout(() => { shutterFlash.style.opacity = '0'; }, 120);
+
+            const link = document.createElement('a');
+            link.download = `center-signal-${Date.now()}.png`;
+            link.href = sigCanvas.toDataURL('image/png');
+            link.click();
+        }
+
+        /**
+         * Resize canvas cleanly to match viewport with High-DPI scaling
          */
         function resizeCanvas() {
-            state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+            state.dpr = window.devicePixelRatio || 1;
             state.width = window.innerWidth;
             state.height = window.innerHeight;
             canvas.width = Math.floor(state.width * state.dpr);
             canvas.height = Math.floor(state.height * state.dpr);
-            canvas.style.width = state.width + 'px';
-            canvas.style.height = state.height + 'px';
             ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
 
             state.centerX = state.width / 2;
             state.centerY = state.height / 2;
-            // Scale symbol to fit comfortably on screen with margin
-            const minDim = Math.min(state.width, state.height);
-            state.scale = minDim * 0.40; // Outer circle radius in pixels
-            state.gridSize = Math.max(22, Math.min(32, Math.round(minDim / 26)));
+            state.scale = Math.min(state.width, state.height) * 0.36;
+            state.gridSize = Math.max(20, Math.min(36, Math.round(state.scale / 9)));
         }
 
         /**
-         * Builds the parametric path functions for the complete symbol.
-         * Coordinates are normalized to unit circle (outer radius = 1.0).
+         * Palette color resolver for each snake segment
+         */
+        function getPaletteColor(palette, id, t, segRatio) {
+            switch (palette) {
+                case 'custom': {
+                    const hex = state.customSnakeColor || '#38bdf8';
+                    const r = parseInt(hex.slice(1, 3), 16);
+                    const g = parseInt(hex.slice(3, 5), 16);
+                    const b = parseInt(hex.slice(5, 7), 16);
+                    const shift = Math.sin(segRatio * Math.PI * 2 + t * 3 + id) * 28 + (1 - segRatio) * 24;
+                    const clamp = (v) => Math.max(0, Math.min(255, Math.round(v + shift)));
+                    return `rgb(${clamp(r)}, ${clamp(g)}, ${clamp(b)})`;
+                }
+                case 'cyber': {
+                    const hue = (190 + (id * 37) + segRatio * 130 + t * 25) % 360;
+                    return `hsl(${hue}, 95%, ${55 + (1 - segRatio) * 15}%)`;
+                }
+                case 'bronze': {
+                    const l = 42 + Math.sin(segRatio * Math.PI * 2 + t * 2) * 12 + (1 - segRatio) * 18;
+                    const hue = (id % 3 === 0) ? 168 : 34 + (segRatio * 14);
+                    const sat = (id % 3 === 0) ? 45 : 78;
+                    return `hsl(${hue}, ${sat}%, ${l}%)`;
+                }
+                case 'emerald': {
+                    const hue = (id % 2 === 0) ? (142 + segRatio * 35) : (42 + segRatio * 18);
+                    return `hsl(${hue}, 82%, ${46 + (1 - segRatio) * 20}%)`;
+                }
+                case 'rainbow':
+                default: {
+                    const hue = (id * 48 + segRatio * 110 + t * 40) % 360;
+                    return `hsl(${hue}, 92%, ${54 + (1 - segRatio) * 14}%)`;
+                }
+            }
+        }
+
+        /**
+         * Animated Serpent Class
+         * Traces a continuous parameterized pathFn(u) with undulating slither motion,
+         * tapered glowing body, dorsal scale highlights, eyes, and flickering tongue.
          */
         class Snake {
-            constructor(options) {
-                this.id = options.id;
-                this.pathFn = options.pathFn; // (u) => { x, y } where u in [0, 1]
-                this.length = options.length || 0.24; // Fraction of path covered
-                this.segments = options.segments || 28;
-                this.baseSpeed = options.speed || 0.14;
-                this.phaseOffset = options.phaseOffset || 0;
-                this.width = options.width || 11;
-                this.wiggleAmp = options.wiggleAmp || 0.018;
-                this.wiggleFreq = options.wiggleFreq || 14;
-                this.loop = options.loop !== undefined ? options.loop : true;
-                this.direction = options.direction || 1;
-                this.wanderSeed = Math.random() * Math.PI * 2;
+            constructor(opts) {
+                this.id = opts.id;
+                this.pathFn = opts.pathFn;
+                this.length = opts.length || 0.25;
+                this.segments = opts.segments || 28;
+                this.speed = opts.speed || 0.1;
+                this.phaseOffset = opts.phaseOffset || 0;
+                this.width = opts.width || 11;
+                this.wiggleAmp = opts.wiggleAmp || 0.015;
+                this.wiggleFreq = opts.wiggleFreq || 16;
+                this.direction = opts.direction || 1;
             }
 
-            /**
-             * Evaluate world position for a normalized path parameter u
-             */
-            getPoint(u, time, wanderAmount) {
-                let pt;
-                if (this.loop) {
-                    const wrapped = ((u % 1) + 1) % 1;
-                    pt = this.pathFn(wrapped);
-                } else {
-                    const clamped = Math.max(0, Math.min(1, u));
-                    pt = this.pathFn(clamped);
-                }
-
-                // Compute small tangent for perpendicular undulation (slither motion)
-                const eps = 0.004;
-                const uNext = this.loop ? ((u + eps) % 1 + 1) % 1 : Math.min(1, u + eps);
-                const uPrev = this.loop ? ((u - eps) % 1 + 1) % 1 : Math.max(0, u - eps);
-                const pNext = this.pathFn(uNext);
-                const pPrev = this.pathFn(uPrev);
-                let dx = pNext.x - pPrev.x;
-                let dy = pNext.y - pPrev.y;
+            getPoint(u, t, wanderAmount) {
+                const base = this.pathFn(u);
+                const eps = 0.002;
+                const ahead = this.pathFn(u + eps * this.direction);
+                const dx = ahead.x - base.x;
+                const dy = ahead.y - base.y;
                 const len = Math.hypot(dx, dy) || 1;
                 const nx = -dy / len;
                 const ny = dx / len;
 
-                // Smooth writhing undulation
-                const wave = Math.sin(u * this.wiggleFreq - time * 5.2 + this.id * 1.7) * this.wiggleAmp;
+                // Subtle lateral slither wave
+                const wave = Math.sin(u * Math.PI * 2 * this.wiggleFreq - t * 6.5 * this.direction + this.id)
+                    * this.wiggleAmp;
 
-                let x = pt.x + nx * wave;
-                let y = pt.y + ny * wave;
+                let x = base.x + nx * wave;
+                let y = base.y + ny * wave;
 
-                // Free Grid Slither mode: periodically wander outwards into grid space
+                // Free Grid Slither drift when mode === 'free'
                 if (wanderAmount > 0.001) {
-                    const angle = this.wanderSeed + u * 5 + time * 1.2 + this.id * 0.9;
-                    const drift = 0.28 * wanderAmount;
-                    // Snap subtly toward grid feel while keeping fluid motion
-                    const wx = Math.cos(angle) * drift + Math.sin(time * 2.1 + u * 8) * 0.08 * wanderAmount;
-                    const wy = Math.sin(angle * 1.15) * drift + Math.cos(time * 1.9 + u * 7) * 0.08 * wanderAmount;
-                    x += wx;
-                    y += wy;
+                    const wx = Math.sin(t * 0.9 + this.id * 1.7 + u * 4.0) * 0.55;
+                    const wy = Math.cos(t * 0.75 + this.id * 2.3 + u * 3.5) * 0.45;
+                    x += wx * wanderAmount;
+                    y += wy * wanderAmount;
                 }
 
                 return {
@@ -305,182 +652,97 @@
                 };
             }
 
-            draw(ctx, time, wanderAmount) {
-                const headU = this.loop
-                    ? (this.phaseOffset + time * this.baseSpeed * this.direction)
-                    : (0.5 + 0.5 * Math.sin(time * this.baseSpeed * 3.2 + this.phaseOffset * Math.PI * 2));
+            draw(ctx, t, wanderAmount) {
+                const headU = this.phaseOffset + t * this.speed * this.direction;
+                const pts = [];
 
-                const points = [];
                 for (let i = 0; i <= this.segments; i++) {
-                    const t = i / this.segments; // 0 = tail, 1 = head
-                    let u;
-                    if (this.loop) {
-                        u = headU - (1 - t) * this.length * this.direction;
-                    } else {
-                        // Bounce smoothly along non-looping comb/fork paths
-                        const span = 0.28;
-                        u = headU - (1 - t) * span;
-                    }
-                    points.push(this.getPoint(u, time, wanderAmount));
+                    const ratio = i / this.segments; // 0 = head, 1 = tail
+                    const u = headU - ratio * this.length * this.direction;
+                    pts.push(this.getPoint(u, t, wanderAmount));
                 }
 
-                const colorFn = palettes[state.palette] || palettes.rainbow;
-
-                // Draw outer soft glow pass
                 ctx.save();
                 ctx.lineCap = 'round';
                 ctx.lineJoin = 'round';
 
-                // Draw body segments from tail to head with tapering & subtle scale rings
-                for (let i = 0; i < points.length - 1; i++) {
-                    const t = i / (points.length - 1);
-                    const p1 = points[i];
-                    const p2 = points[i + 1];
+                // Draw tapered body from tail to head
+                for (let i = this.segments - 1; i >= 0; i--) {
+                    const ratio = i / this.segments;
+                    const p1 = pts[i];
+                    const p2 = pts[i + 1];
+                    const segWidth = Math.max(1.5, this.width * (1 - ratio * 0.82) * (state.scale / 220));
+                    const color = getPaletteColor(state.palette, this.id, t, ratio);
 
-                    // Tapered thickness: thin tail, plump body, slightly sculpted neck
-                    const thickness = Math.max(1.8, this.width * (0.22 + 0.88 * Math.sin(Math.pow(t, 0.72) * Math.PI * 0.85)));
-                    const color = colorFn(this.id, t, time);
+                    ctx.strokeStyle = color;
+                    ctx.shadowColor = color;
+                    ctx.shadowBlur = ratio < 0.3 ? 12 : 6;
+                    ctx.lineWidth = segWidth;
 
                     ctx.beginPath();
-                    ctx.moveTo(p1.x, p1.y);
-                    ctx.lineTo(p2.x, p2.y);
-                    ctx.strokeStyle = color;
-                    ctx.lineWidth = thickness * (state.scale / 280);
-                    ctx.shadowColor = color;
-                    ctx.shadowBlur = t > 0.7 ? 14 : 6;
+                    ctx.moveTo(p2.x, p2.y);
+                    ctx.lineTo(p1.x, p1.y);
                     ctx.stroke();
 
-                    // Subtle dorsal scale highlight every 2 segments
-                    if (i % 2 === 0 && i > 2) {
-                        ctx.beginPath();
-                        ctx.arc(p1.x, p1.y, (thickness * 0.22) * (state.scale / 280), 0, Math.PI * 2);
-                        ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+                    // Dorsal scale highlight dots every 3 segments
+                    if (i % 3 === 0 && ratio > 0.08 && ratio < 0.85) {
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
                         ctx.shadowBlur = 0;
+                        ctx.beginPath();
+                        ctx.arc(p1.x, p1.y, segWidth * 0.18, 0, Math.PI * 2);
                         ctx.fill();
                     }
                 }
 
-                // Draw sculpted glowing snake head & animated eyes
-                const head = points[points.length - 1];
-                const neck = points[Math.max(0, points.length - 3)];
-                const heading = Math.atan2(head.y - neck.y, head.x - neck.x);
-                const headSize = this.width * 0.65 * (state.scale / 280);
-                const headColor = colorFn(this.id, 1.0, time);
+                // Draw head, eyes & flickering tongue
+                const head = pts[0];
+                const neck = pts[1] || head;
+                const angle = Math.atan2(head.y - neck.y, head.x - neck.x);
+                const headSize = Math.max(3, this.width * 0.62 * (state.scale / 220));
 
-                ctx.save();
                 ctx.translate(head.x, head.y);
-                ctx.rotate(heading);
+                ctx.rotate(angle);
 
-                // Subtle flickering forked tongue occasionally
-                if (Math.sin(time * 7 + this.id * 3.1) > 0.78) {
-                    ctx.beginPath();
-                    ctx.moveTo(headSize * 0.8, 0);
-                    ctx.lineTo(headSize * 1.9, 0);
-                    ctx.lineTo(headSize * 2.35, -headSize * 0.35);
-                    ctx.moveTo(headSize * 1.9, 0);
-                    ctx.lineTo(headSize * 2.35, headSize * 0.35);
-                    ctx.strokeStyle = '#ff4d6d';
+                // Flickering forked tongue
+                const flick = Math.sin(t * 14 + this.id * 3);
+                if (flick > 0.35) {
+                    ctx.strokeStyle = '#fb7185';
+                    ctx.shadowColor = '#fb7185';
+                    ctx.shadowBlur = 4;
                     ctx.lineWidth = Math.max(1, headSize * 0.16);
-                    ctx.shadowColor = '#ff4d6d';
-                    ctx.shadowBlur = 6;
+                    const tLen = headSize * (1.2 + (flick - 0.35) * 1.1);
+                    ctx.beginPath();
+                    ctx.moveTo(headSize * 0.6, 0);
+                    ctx.lineTo(headSize * 0.6 + tLen, 0);
+                    ctx.moveTo(headSize * 0.6 + tLen * 0.72, 0);
+                    ctx.lineTo(headSize * 0.6 + tLen * 1.05, -headSize * 0.35);
+                    ctx.moveTo(headSize * 0.6 + tLen * 0.72, 0);
+                    ctx.lineTo(headSize * 0.6 + tLen * 1.05, headSize * 0.35);
                     ctx.stroke();
                 }
 
-                // Head diamond/oval shape
+                // Glowing eyes
+                ctx.shadowBlur = 4;
+                ctx.fillStyle = '#ffffff';
+                ctx.shadowColor = '#ffffff';
+                const eyeX = headSize * 0.2;
+                const eyeY = headSize * 0.42;
+                const eyeR = Math.max(1.2, headSize * 0.2);
+
                 ctx.beginPath();
-                ctx.ellipse(0, 0, headSize * 1.15, headSize * 0.78, 0, 0, Math.PI * 2);
-                ctx.fillStyle = headColor;
-                ctx.shadowColor = headColor;
-                ctx.shadowBlur = 18;
+                ctx.arc(eyeX, -eyeY, eyeR, 0, Math.PI * 2);
+                ctx.arc(eyeX, eyeY, eyeR, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Bright crown highlight
-                ctx.beginPath();
-                ctx.ellipse(headSize * 0.1, 0, headSize * 0.55, headSize * 0.35, 0, 0, Math.PI * 2);
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+                ctx.fillStyle = '#090d16';
                 ctx.shadowBlur = 0;
+                ctx.beginPath();
+                ctx.arc(eyeX + eyeR * 0.25, -eyeY, eyeR * 0.45, 0, Math.PI * 2);
+                ctx.arc(eyeX + eyeR * 0.25, eyeY, eyeR * 0.45, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Two glowing animated eyes tracking forward
-                const eyeOffsetX = headSize * 0.35;
-                const eyeOffsetY = headSize * 0.42;
-                const eyeRadius = Math.max(1.3, headSize * 0.22);
-
-                [-eyeOffsetY, eyeOffsetY].forEach(ey => {
-                    ctx.beginPath();
-                    ctx.arc(eyeOffsetX, ey, eyeRadius, 0, Math.PI * 2);
-                    ctx.fillStyle = '#07090e';
-                    ctx.fill();
-
-                    ctx.beginPath();
-                    ctx.arc(eyeOffsetX + eyeRadius * 0.25, ey, eyeRadius * 0.55, 0, Math.PI * 2);
-                    ctx.fillStyle = '#fef08a';
-                    ctx.fill();
-                });
-
-                ctx.restore();
                 ctx.restore();
             }
-        }
-
-        /**
-         * Helper to create a continuous serpentine path tracing a 3-pronged comb/fork/trident
-         * centered at (cx, cy), rotated by angle `rot`, scaled by `size`.
-         */
-        function createCombPath(cx, cy, rot, size, stemLen = 0.22) {
-            const cos = Math.cos(rot);
-            const sin = Math.sin(rot);
-            const toWorld = (lx, ly) => ({
-                x: cx + (lx * cos - ly * sin) * size,
-                y: cy + (lx * sin + ly * cos) * size
-            });
-
-            // Define waypoints tracing: stem -> crossbar -> outer left prong -> up -> middle prong -> down -> right prong -> crossbar -> stem
-            const w = 0.42;   // half width of comb
-            const h = 0.52;   // length of prongs
-            const crossbarY = -0.1;
-
-            const waypoints = [
-                toWorld(0, crossbarY - stemLen), // Start at stem tip
-                toWorld(0, crossbarY),           // Crossbar center
-                toWorld(-w, crossbarY),          // Left shoulder
-                toWorld(-w, crossbarY + h),      // Left prong outer tip
-                toWorld(-w * 0.48, crossbarY + h),
-                toWorld(-w * 0.48, crossbarY + 0.08),
-                toWorld(-w * 0.18, crossbarY + 0.08),
-                toWorld(-w * 0.18, crossbarY + h), // Middle-left
-                toWorld(w * 0.18, crossbarY + h),  // Middle-right
-                toWorld(w * 0.18, crossbarY + 0.08),
-                toWorld(w * 0.48, crossbarY + 0.08),
-                toWorld(w * 0.48, crossbarY + h),
-                toWorld(w, crossbarY + h),       // Right prong outer tip
-                toWorld(w, crossbarY),           // Right shoulder
-                toWorld(0, crossbarY),           // Back to center
-                toWorld(0, crossbarY - stemLen)  // Return to stem
-            ];
-
-            // Precompute cumulative segment lengths for uniform parameterization
-            const segLengths = [0];
-            let total = 0;
-            for (let i = 1; i < waypoints.length; i++) {
-                const d = Math.hypot(waypoints[i].x - waypoints[i - 1].x, waypoints[i].y - waypoints[i - 1].y);
-                total += d;
-                segLengths.push(total);
-            }
-
-            return (u) => {
-                const target = ((u % 1) + 1) % 1 * total;
-                for (let i = 1; i < segLengths.length; i++) {
-                    if (target <= segLengths[i]) {
-                        const t = (target - segLengths[i - 1]) / (segLengths[i] - segLengths[i - 1] || 1);
-                        return {
-                            x: waypoints[i - 1].x + (waypoints[i].x - waypoints[i - 1].x) * t,
-                            y: waypoints[i - 1].y + (waypoints[i].y - waypoints[i - 1].y) * t
-                        };
-                    }
-                }
-                return waypoints[0];
-            };
         }
 
         // Build all snakes representing the complete geometric symbol
@@ -662,14 +924,24 @@
                 ? 0.5 - 0.5 * Math.cos(state.wanderPhase)
                 : 0;
 
+            // Apply selected screen filter to the rendered scene
+            ctx.save();
+            ctx.filter = getCanvasFilter();
+
             // Clear frame with deep radial gradient vignette
             const bgGrad = ctx.createRadialGradient(
                 state.centerX, state.centerY, state.scale * 0.1,
                 state.centerX, state.centerY, Math.max(state.width, state.height) * 0.72
             );
-            bgGrad.addColorStop(0, '#0f1626');
-            bgGrad.addColorStop(0.55, '#080c14');
-            bgGrad.addColorStop(1, '#04060a');
+            if (state.palette === 'custom') {
+                bgGrad.addColorStop(0, state.customBgColor);
+                bgGrad.addColorStop(0.65, '#080c14');
+                bgGrad.addColorStop(1, '#04060a');
+            } else {
+                bgGrad.addColorStop(0, '#0f1626');
+                bgGrad.addColorStop(0.55, '#080c14');
+                bgGrad.addColorStop(1, '#04060a');
+            }
             ctx.fillStyle = bgGrad;
             ctx.fillRect(0, 0, state.width, state.height);
 
@@ -682,10 +954,30 @@
                 snake.draw(ctx, state.time, targetWander);
             }
 
+            ctx.restore();
+
+            // Sample the actual rendered center pixel BEFORE drawing the reticle
+            sampleCenterPoint();
+
+            // Draw targeting reticle overlay on top
+            drawCenterReticle();
+
             requestAnimationFrame(animate);
         }
 
         // --- Interactive Event Listeners ---
+
+        reticleToggleBtn.addEventListener('click', () => {
+            state.showReticle = !state.showReticle;
+            reticleToggleBtn.textContent = state.showReticle ? 'Reticle: On' : 'Reticle: Off';
+        });
+
+        captureBtn.addEventListener('click', captureSnapshot);
+        saveSignalBtn.addEventListener('click', saveSignalPng);
+
+        filterSelect.addEventListener('change', (e) => {
+            state.screenFilter = e.target.value;
+        });
 
         playPauseBtn.addEventListener('click', () => {
             state.isPlaying = !state.isPlaying;
@@ -728,6 +1020,25 @@
 
         paletteSelect.addEventListener('change', (e) => {
             state.palette = e.target.value;
+            customColorsRow.classList.toggle('hidden', state.palette !== 'custom');
+        });
+
+        snakeColorPicker.addEventListener('input', (e) => {
+            state.customSnakeColor = e.target.value;
+            if (state.palette !== 'custom') {
+                state.palette = 'custom';
+                paletteSelect.value = 'custom';
+                customColorsRow.classList.remove('hidden');
+            }
+        });
+
+        bgColorPicker.addEventListener('input', (e) => {
+            state.customBgColor = e.target.value;
+            if (state.palette !== 'custom') {
+                state.palette = 'custom';
+                paletteSelect.value = 'custom';
+                customColorsRow.classList.remove('hidden');
+            }
         });
 
         speedSlider.addEventListener('input', (e) => {
